@@ -3,7 +3,7 @@ Implement `chat-mcp-connection-status` by surfacing Smithers MCP connected/disco
 
 ## Steps
 1. Lock the UI contract from ticket/docs before coding: display `smithers connected` or `smithers disconnected`; map MCP `connected` to connected and `starting/error/disabled/missing` to disconnected for first pass.
-2. Add a small pure helper in UI model code to resolve the Smithers MCP state from `mcpStates` with stable name precedence: exact `smithers`, then `smithers-orchestrator`, then first configured MCP key containing `smithers`.
+2. Add a small pure helper in UI model code to resolve the Smithers MCP state from `mcpStates` with stable name precedence: exact `smithers`, then `smthrs`, then first configured MCP key containing `smithers`.
 3. Add tests for that helper first (name resolution + state mapping) to minimize regressions before touching rendering.
 4. Extend compact header rendering (`header.go`) to include a Smithers MCP indicator using existing resource styles/icons and keep current truncation behavior.
 5. Add the same indicator to non-compact chat surface (`sidebar.go`) because compact header is not rendered in non-compact `uiChat`.
@@ -41,7 +41,7 @@ Implement `chat-mcp-connection-status` by surfacing Smithers MCP connected/disco
 
 ## Open Questions
 1. Should `starting` display as `disconnected` (first-pass plan) or as a third `connecting` state?
-2. Is server-name fallback (`smithers`, `smithers-orchestrator`, then contains `smithers`) acceptable, or should we enforce exact `smithers` only?
+2. Is server-name fallback (`smithers`, `smthrs`, then contains `smithers`) acceptable, or should we enforce exact `smithers` only?
 3. Should this ticket require both compact-header and non-compact sidebar visibility, or is compact-header-only acceptable?
 4. The engineering spec file is currently a placeholder (`.smithers/specs/engineering/chat-mcp-connection-status.md` points to itself). Should this ticket also backfill that spec?
 5. Requested reference paths `../smithers/gui/src` and `../smithers/gui-ref` are missing in the local `/Users/williamcory/smithers` checkout. Is `/Users/williamcory/smithers/src` plus `tests/tui.e2e.test.ts` and `tests/tui-helpers.ts` the authoritative reference for this pass?

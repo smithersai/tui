@@ -1,7 +1,7 @@
 // smithers-source: seeded
 // smithers-display-name: Ticket Create
-/** @jsxImportSource smithers-orchestrator */
-import { createSmithers } from "smithers-orchestrator";
+/** @jsxImportSource smthrs */
+import { createSmithers } from "smthrs";
 import { z } from "zod";
 import { pickAgent, roleChains } from "../agents";
 import TicketPrompt from "../prompts/ticket.mdx";

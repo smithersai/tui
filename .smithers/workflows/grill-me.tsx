@@ -1,8 +1,8 @@
 // smithers-source: seeded
 // smithers-display-name: Grill Me
-/** @jsxImportSource smithers-orchestrator */
+/** @jsxImportSource smthrs */
 // Inspired by Matt Pocock's grill-me skill (https://github.com/mattpocock/skills)
-import { createSmithers } from "smithers-orchestrator";
+import { createSmithers } from "smthrs";
 import { z } from "zod";
 import { pickAgent, roleChains } from "../agents";
 import { GrillMe, grillMeOutputSchema } from "../components/GrillMe";

@@ -14,12 +14,12 @@
 - TUI v2 app state has no MCP connection field: [src/cli/tui-v2/shared/types.ts](/Users/williamcory/smithers/src/cli/tui-v2/shared/types.ts).
 - TUI v2 broker/service are DB/API/run focused; no MCP connection probe surfaced to UI: [src/cli/tui-v2/broker/Broker.ts](/Users/williamcory/smithers/src/cli/tui-v2/broker/Broker.ts), [src/cli/tui-v2/broker/SmithersService.ts](/Users/williamcory/smithers/src/cli/tui-v2/broker/SmithersService.ts).
 - Server health endpoints exist, but no MCP connection contract for UI: [src/server/index.ts](/Users/williamcory/smithers/src/server/index.ts), [src/server/serve.ts](/Users/williamcory/smithers/src/server/serve.ts).
-- Smithers CLI `ask` flow uses local MCP server name `smithers-orchestrator`, highlighting naming variability: [src/cli/ask.ts](/Users/williamcory/smithers/src/cli/ask.ts).
+- Smithers CLI `ask` flow uses local MCP server name `smthrs`, highlighting naming variability: [src/cli/ask.ts](/Users/williamcory/smithers/src/cli/ask.ts).
 - Requested GUI reference paths are not present in this checkout: [gui](/Users/williamcory/smithers/gui) has no `src/`, and `/Users/williamcory/smithers/gui-ref` does not exist.
 
 ## Gaps
 - Data model gap: Crush has generic `mcpStates`, but no Smithers-focused projection for chat header/welcome (connected/disconnected for the Smithers MCP specifically).
-- Transport/naming gap: Ticket references `internal/mcp/client.go`, but runtime MCP code is at [internal/agent/tools/mcp/init.go](/Users/williamcory/crush/internal/agent/tools/mcp/init.go). Also, server-name assumptions vary (`smithers` vs `smithers-orchestrator`).
+- Transport/naming gap: Ticket references `internal/mcp/client.go`, but runtime MCP code is at [internal/agent/tools/mcp/init.go](/Users/williamcory/crush/internal/agent/tools/mcp/init.go). Also, server-name assumptions vary (`smithers` vs `smthrs`).
 - Rendering gap: Header path in [internal/ui/model/header.go](/Users/williamcory/crush/internal/ui/model/header.go) has no MCP indicator.
 - UX gap: MCP state is visible in side/details sections, not in the chat-header/welcome location shown by design docs.
 - Testing gap: Crush has VHS smoke only ([tests/vhs/smithers-domain-system-prompt.tape](/Users/williamcory/crush/tests/vhs/smithers-domain-system-prompt.tape)); it lacks a terminal E2E harness equivalent to Smithers `tui-helpers.ts` for polling/asserting live TUI text.

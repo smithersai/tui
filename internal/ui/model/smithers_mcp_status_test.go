@@ -60,8 +60,8 @@ func TestSmithersMCPStatusFromStates_AlternateName(t *testing.T) {
 	t.Parallel()
 
 	states := map[string]mcp.ClientInfo{
-		"smithers-orchestrator": {
-			Name:   "smithers-orchestrator",
+		"smthrs": {
+			Name:   "smthrs",
 			State:  mcp.StateConnected,
 			Counts: mcp.Counts{Tools: 7},
 		},
@@ -69,7 +69,7 @@ func TestSmithersMCPStatusFromStates_AlternateName(t *testing.T) {
 
 	connected, name, tools := smithersMCPStatusFromStates(states)
 	require.True(t, connected)
-	require.Equal(t, "smithers-orchestrator", name)
+	require.Equal(t, "smthrs", name)
 	require.Equal(t, 7, tools)
 }
 
@@ -99,8 +99,8 @@ func TestSmithersMCPStatusFromStates_CanonicalTakesPriorityOverAlternate(t *test
 			State:  mcp.StateConnected,
 			Counts: mcp.Counts{Tools: 10},
 		},
-		"smithers-orchestrator": {
-			Name:   "smithers-orchestrator",
+		"smthrs": {
+			Name:   "smthrs",
 			State:  mcp.StateConnected,
 			Counts: mcp.Counts{Tools: 5},
 		},
