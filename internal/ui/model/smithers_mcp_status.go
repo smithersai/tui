@@ -10,7 +10,7 @@ import (
 // smithersMCPStatusFromStates resolves the workflow MCP connection status from
 // the provided MCP state map. It applies a stable name-resolution order:
 //  1. exact match on config.SmithersMCPName ("smithers")
-//  2. exact match on "smithers-orchestrator"
+//  2. exact match on "smthrs"
 //  3. first key whose name contains "smithers" (case-insensitive)
 //
 // Returns (connected, serverName, toolCount). When no workflow MCP entry is
@@ -26,7 +26,7 @@ func smithersMCPStatusFromStates(states map[string]mcp.ClientInfo) (connected bo
 	}
 
 	// Priority 2: well-known alternate name.
-	const alternateName = "smithers-orchestrator"
+	const alternateName = "smthrs"
 	if info, ok := states[alternateName]; ok {
 		return info.State == mcp.StateConnected, info.Name, info.Counts.Tools
 	}

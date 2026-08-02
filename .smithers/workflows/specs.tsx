@@ -1,7 +1,7 @@
 // smithers-source: generated
 // smithers-display-name: Specs Pipeline
-/** @jsxImportSource smithers-orchestrator */
-import { Branch, Loop, MergeQueue, Parallel, Sequence, Task, Worktree, createSmithers } from "smithers-orchestrator";
+/** @jsxImportSource smthrs */
+import { Branch, Loop, MergeQueue, Parallel, Sequence, Task, Worktree, createSmithers } from "smthrs";
 import { z } from "zod";
 import * as fs from "node:fs/promises";
 import * as fsSync from "node:fs";

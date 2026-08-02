@@ -67,7 +67,7 @@ func sampleWorkflow(id string) Workflow {
 func sampleWorkflowDefinition(id string) WorkflowDefinition {
 	return WorkflowDefinition{
 		Workflow: sampleWorkflow(id),
-		Source:   `import { createSmithers } from "smithers-orchestrator";\nexport default smithers((ctx) => (<Workflow name="` + id + `" />));`,
+		Source:   `import { createSmithers } from "smthrs";\nexport default smithers((ctx) => (<Workflow name="` + id + `" />));`,
 	}
 }
 
@@ -220,7 +220,7 @@ func TestGetWorkflowDefinition_HTTP(t *testing.T) {
 	require.NotNil(t, got)
 	assert.Equal(t, "audit", got.ID)
 	assert.Equal(t, "My Workflow", got.Name)
-	assert.Contains(t, got.Source, "smithers-orchestrator")
+	assert.Contains(t, got.Source, "smthrs")
 }
 
 func TestGetWorkflowDefinition_HTTP_NotFound(t *testing.T) {

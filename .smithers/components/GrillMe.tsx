@@ -1,7 +1,7 @@
 // smithers-source: seeded
 // Inspired by Matt Pocock's grill-me skill (https://github.com/mattpocock/skills)
-/** @jsxImportSource smithers-orchestrator */
-import { Loop, Task, type AgentLike } from "smithers-orchestrator";
+/** @jsxImportSource smthrs */
+import { Loop, Task, type AgentLike } from "smthrs";
 import { z } from "zod";
 import GrillMePrompt from "../prompts/grill-me.mdx";
 
