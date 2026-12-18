@@ -10,6 +10,7 @@ const ralphOutputSchema = z.object({
 }).passthrough();
 
 const { Workflow, Task, Loop, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   ralph: ralphOutputSchema,
 });
 

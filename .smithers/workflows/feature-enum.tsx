@@ -7,6 +7,12 @@ import { pickAgent, roleChains } from "../agents";
 import { FeatureEnum, featureEnumOutputSchema } from "../components/FeatureEnum";
 
 const { Workflow, smithers } = createSmithers({
+  input: z.object({
+    refineIterations: z.number().int().optional(),
+    existingFeatures: z.record(z.string(), z.array(z.string())).nullish(),
+    lastCommitHash: z.string().nullish(),
+    additionalContext: z.string().optional(),
+  }),
   featureEnum: featureEnumOutputSchema,
 });
 

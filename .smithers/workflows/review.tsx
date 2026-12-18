@@ -7,6 +7,7 @@ import { pickAgent, roleChains } from "../agents";
 import { Review, reviewOutputSchema } from "../components/Review";
 
 const { Workflow, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   review: reviewOutputSchema,
 });
 

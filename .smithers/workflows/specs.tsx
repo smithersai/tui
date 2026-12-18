@@ -95,6 +95,11 @@ const prResultSchema = z.object({
 }).passthrough();
 
 const { Workflow, smithers, outputs } = createSmithers({
+  input: z.looseObject({
+    docsRoot: z.string().optional(),
+    referenceRoot: z.string().optional(),
+    additionalContext: z.string().optional(),
+  }),
   writeResult: writeResultSchema,
   groupCheck: groupCheckSchema,
   artifactCheck: artifactCheckSchema,

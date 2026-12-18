@@ -8,6 +8,7 @@ import { pickAgent, roleChains } from "../agents";
 import { WriteAPrd, prdOutputSchema } from "../components/WriteAPrd";
 
 const { Workflow, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   prd: prdOutputSchema,
 });
 

@@ -8,6 +8,7 @@ import { pickAgent, roleChains } from "../agents";
 import { GrillMe, grillMeOutputSchema } from "../components/GrillMe";
 
 const { Workflow, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   grill: grillMeOutputSchema,
 });
 

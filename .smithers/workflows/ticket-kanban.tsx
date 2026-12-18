@@ -1,10 +1,10 @@
 // smithers-display-name: Ticket Kanban
 /** @jsxImportSource smithers-orchestrator */
-import { createSmithers, Sequence, Parallel, Worktree } from "smithers-orchestrator";
+import { createSmithers, Sequence, Parallel, Worktree, Loop } from "smithers-orchestrator";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod/v4";
-import { agents } from "../agents";
+import { roleChains } from "../agents";
 import { ValidationLoop, implementOutputSchema, validateOutputSchema } from "../components/ValidationLoop";
 import { reviewOutputSchema } from "../components/Review";
 
@@ -22,6 +22,7 @@ const mergeResultSchema = z.object({
 });
 
 const { Workflow, Task, smithers, outputs } = createSmithers({
+  input: z.object({ maxConcurrency: z.coerce.number().int().positive().optional() }),
   implement: implementOutputSchema,
   validate: validateOutputSchema,
   review: reviewOutputSchema,
@@ -108,16 +109,15 @@ export default smithers((ctx) => {
                 branch={`ticket/${ticket.slug}`}
               >
                 <Sequence>
-                  <ValidationLoop
-                    idPrefix={ticket.slug}
-                    prompt={`Implement the ticket below.\n\nTICKET FILE: .smithers/tickets/${ticket.id}\n\n${ticket.content}`}
-                    implementAgents={agents.smart}
-                    validateAgents={agents.smart}
-                    reviewAgents={agents.smart}
-                    feedback={feedback}
-                    done={done}
-                    maxIterations={3}
-                  />
+                  <Loop id={`${ticket.slug}:loop`} until={done} maxIterations={3} onMaxReached="return-last">
+                    <ValidationLoop
+                      idPrefix={ticket.slug}
+                      prompt={`Implement the ticket below.\n\nTICKET FILE: .smithers/tickets/${ticket.id}\n\n${ticket.content}${feedback ? `\n\nPrevious attempt feedback:\n${feedback}` : ""}`}
+                      implementAgents={roleChains.implement}
+                      validateAgents={roleChains.validate}
+                      reviewAgents={roleChains.review}
+                    />
+                  </Loop>
                   <Task
                     id={`result-${ticket.slug}`}
                     output={outputs.ticketResult}
@@ -137,7 +137,7 @@ export default smithers((ctx) => {
         </Parallel>
 
         {/* Agent merges completed branches back into main */}
-        <Task id="merge" output={outputs.merge} agent={agents.smart}>
+        <Task id="merge" output={outputs.merge} agent={roleChains.implement}>
           {`Merge the completed ticket branches back into the main branch.
 
 The following tickets were implemented in worktree branches:

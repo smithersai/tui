@@ -22,6 +22,7 @@ const planOutputSchema = z.object({
 }).passthrough();
 
 const { Workflow, Task, Sequence, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   research: researchOutputSchema,
   plan: planOutputSchema,
   implement: implementOutputSchema,

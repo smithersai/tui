@@ -13,6 +13,7 @@ const ticketCreateOutputSchema = z.object({
 }).passthrough();
 
 const { Workflow, Task, smithers } = createSmithers({
+  input: z.object({ prompt: z.string().optional() }),
   ticket: ticketCreateOutputSchema,
 });
 

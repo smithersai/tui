@@ -7,6 +7,12 @@ import { pickAgent, roleChains } from "../agents";
 import { ForEachFeature, forEachFeatureMergeSchema, forEachFeatureResultSchema } from "../components/ForEachFeature";
 
 const { Workflow, smithers } = createSmithers({
+  input: z.object({
+    features: z.record(z.string(), z.array(z.string())).optional(),
+    focus: z.string().optional(),
+    additionalContext: z.string().nullish(),
+    maxConcurrency: z.number().int().positive().optional(),
+  }),
   auditFeature: forEachFeatureResultSchema,
   audit: forEachFeatureMergeSchema,
 });
