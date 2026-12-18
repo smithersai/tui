@@ -65,3 +65,16 @@ func TestApplyBoldForegroundGrad_EmptyReturnsEmpty(t *testing.T) {
 	out := ApplyBoldForegroundGrad(&s, "", s.Primary, s.Secondary)
 	require.Equal(t, "", out)
 }
+
+func TestApplyBoldForegroundGrad_PreservesWeight(t *testing.T) {
+	t.Parallel()
+	s := DefaultStyles()
+	for _, input := range []string{"A", "ABC", "e\u0301"} {
+		normal := ForegroundGrad(&s, input, false, s.Primary, s.Secondary)
+		bold := ForegroundGrad(&s, input, true, s.Primary, s.Secondary)
+		require.Len(t, bold, len(normal))
+		for i := range bold {
+			require.NotEqual(t, normal[i], bold[i])
+		}
+	}
+}

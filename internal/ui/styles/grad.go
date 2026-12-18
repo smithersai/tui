@@ -20,7 +20,7 @@ func ForegroundGrad(t *Styles, input string, bold bool, color1, color2 color.Col
 	if len(input) == 1 {
 		style := t.Base.Foreground(color1)
 		if bold {
-			style.Bold(true)
+			style = style.Bold(true)
 		}
 		return []string{style.Render(input)}
 	}
@@ -34,7 +34,7 @@ func ForegroundGrad(t *Styles, input string, bold bool, color1, color2 color.Col
 	for i, c := range ramp {
 		style := t.Base.Foreground(c)
 		if bold {
-			style.Bold(true)
+			style = style.Bold(true)
 		}
 		clusters[i] = style.Render(clusters[i])
 	}

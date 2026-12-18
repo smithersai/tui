@@ -15,7 +15,10 @@ const colors = {
   malibu: rootStyles.getPropertyValue("--malibu").trim(),
 };
 
-const easeDuration = 500;
+const reducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)",
+).matches;
+const easeDuration = reducedMotion ? 0 : 500;
 const easeType = "easeOutQuart";
 
 // Helper functions
@@ -82,8 +85,12 @@ document.getElementById("avg-tokens").innerHTML =
 document.getElementById("avg-response").innerHTML =
   '<span title="Average">x̅</span> ' + formatTime(stats.avg_response_time_ms);
 
+for (const value of document.querySelectorAll(".stat-card .value")) {
+  if (value.textContent.length > 7) value.setAttribute("data-compact", "");
+}
+
 // Chart defaults
-Chart.defaults.color = colors.squid;
+Chart.defaults.color = rootStyles.getPropertyValue("--text-muted").trim();
 Chart.defaults.borderColor = colors.squid;
 
 if (stats.recent_activity?.length > 0) {
@@ -111,7 +118,7 @@ if (stats.recent_activity?.length > 0) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 800, easing: easeType },
+      animation: { duration: reducedMotion ? 0 : 800, easing: easeType },
       interaction: { mode: "index", intersect: false },
       scales: {
         y: { position: "left", title: { display: true, text: "Sessions" } },
