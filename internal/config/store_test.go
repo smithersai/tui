@@ -150,3 +150,14 @@ func TestScope_String(t *testing.T) {
 	require.Equal(t, "workspace", ScopeWorkspace.String())
 	require.Contains(t, Scope(99).String(), "Scope(99)")
 }
+
+func TestConfigStore_Resolve_ErrorsWithoutResolver(t *testing.T) {
+	t.Parallel()
+
+	store := NewConfigStore(&Config{})
+	require.Nil(t, store.Resolver())
+
+	value, err := store.Resolve("$SOME_KEY")
+	require.ErrorContains(t, err, "no variable resolver configured")
+	require.Empty(t, value)
+}
