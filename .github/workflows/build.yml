@@ -11,6 +11,8 @@ concurrency:
 jobs:
   build:
     strategy:
+      # Collect all platform failures in one run. Each failure still fails CI.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -24,4 +26,4 @@ jobs:
       - run: go mod tidy
       - run: git diff --exit-code
       - run: go build -race ./...
-      - run: go test -race -failfast ./...
+      - run: go test -race ./...

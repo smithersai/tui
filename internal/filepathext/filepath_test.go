@@ -1,6 +1,7 @@
 package filepathext
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,10 +22,10 @@ func TestSmartJoin_SecondAbsolute(t *testing.T) {
 
 func TestSmartJoin_SecondRelative(t *testing.T) {
 	result := SmartJoin("/base", "rel/path")
-	assert.Equal(t, "/base/rel/path", result)
+	assert.Equal(t, filepath.FromSlash("/base/rel/path"), result)
 }
 
 func TestSmartJoin_BothRelative(t *testing.T) {
 	result := SmartJoin("a", "b")
-	assert.Equal(t, "a/b", result)
+	assert.Equal(t, filepath.FromSlash("a/b"), result)
 }
