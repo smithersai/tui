@@ -12,7 +12,10 @@ import (
 // selectedLargeModel returns the currently selected large language model from
 // the agent coordinator, if one exists.
 func (m *UI) selectedLargeModel() *workspace.AgentModel {
-	if m.com.Workspace.AgentIsReady() {
+	if m.displayAgentReady() {
+		if m.agentStatusReader() != nil {
+			return &m.remoteStatus.Model
+		}
 		model := m.com.Workspace.AgentModel()
 		return &model
 	}
@@ -28,7 +31,7 @@ func (m *UI) landingView() string {
 
 	logoView := logo.LargeRender(t, width)
 	var systemStatus string
-	if m.com.Workspace.AgentIsReady() {
+	if m.displayAgentReady() {
 		systemStatus = styles.ApplyBoldForegroundGrad(t, "CODEPLANE", t.Primary, t.Secondary)
 	} else {
 		systemStatus = m.systemAnim.Render()

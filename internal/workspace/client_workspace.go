@@ -163,6 +163,43 @@ func (w *ClientWorkspace) ListAllUserMessages(ctx context.Context) ([]message.Me
 
 // -- Agent --
 
+// AgentStatus contains the display state for one remote workspace and its
+// active session. QueueItems is populated only for the expanded queue.
+type AgentStatus struct {
+	Ready        bool
+	Busy         bool
+	Model        AgentModel
+	SkipRequests bool
+	QueueSize    int
+	QueueItems   []string
+}
+
+// ReadAgentStatus reads readiness, activity and model in one request. When
+// the queue is visible its list also supplies the count.
+func (w *ClientWorkspace) ReadAgentStatus(ctx context.Context, sessionID string, includeQueue bool) (AgentStatus, error) {
+	id := w.workspaceID()
+	info, err := w.client.GetAgentInfo(ctx, id)
+	if err != nil {
+		return AgentStatus{}, err
+	}
+	status := AgentStatus{
+		Ready: info.IsReady,
+		Busy:  info.IsReady && info.IsBusy,
+		Model: AgentModel{CatwalkCfg: info.Model, ModelCfg: info.ModelCfg},
+	}
+	status.SkipRequests, err = w.client.GetPermissionsSkipRequests(ctx, id)
+	if err != nil || !status.Busy || sessionID == "" {
+		return status, err
+	}
+	if includeQueue {
+		status.QueueItems, err = w.client.GetAgentSessionQueuedPromptsList(ctx, id, sessionID)
+		status.QueueSize = len(status.QueueItems)
+	} else {
+		status.QueueSize, err = w.client.GetAgentSessionQueuedPrompts(ctx, id, sessionID)
+	}
+	return status, err
+}
+
 func (w *ClientWorkspace) AgentRun(ctx context.Context, sessionID, prompt string, attachments ...message.Attachment) error {
 	return w.client.SendMessage(ctx, w.workspaceID(), sessionID, prompt, attachments...)
 }
