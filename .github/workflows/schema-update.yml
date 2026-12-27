@@ -4,8 +4,12 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/schema-update.yml"
       - "internal/config/**"
       - "internal/agent/hyper/**"
+
+permissions:
+  contents: read
 
 jobs:
   update-schema:
@@ -13,14 +17,40 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
+          persist-credentials: ${{ secrets.PERSONAL_ACCESS_TOKEN != '' }}
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
           go-version-file: go.mod
       - run: go run . schema > ./schema.json
       - run: go generate ./internal/agent/hyper/...
-      - uses: stefanzweifel/git-auto-commit-action@04702edda442b2e678b25b537cec683a1493fcb9 # v5
+      - name: Validate generated files
+        id: generated
+        env:
+          CAN_PUSH: ${{ secrets.PERSONAL_ACCESS_TOKEN != '' }}
+        run: |
+          jq -e 'has("$ref") and (.["$defs"] | type == "object" and length > 0)' schema.json
+          jq -e '.id == "hyper" and (.models | length > 0)' internal/agent/hyper/provider.json
+          echo "can_push=$CAN_PUSH" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet -- schema.json internal/agent/hyper/provider.json; then
+            git diff --stat -- schema.json internal/agent/hyper/provider.json >> "$GITHUB_STEP_SUMMARY"
+            if [ "$CAN_PUSH" != true ]; then
+              echo "::warning::Generated files changed. Review the generated-files artifact before updating main."
+            fi
+          fi
+      - name: Save generated files for review
+        if: steps.generated.outputs.can_push != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: generated-files
+          if-no-files-found: error
+          path: |
+            schema.json
+            internal/agent/hyper/provider.json
+      - uses: stefanzweifel/git-auto-commit-action@04702edda442b2e678b25b537cec683a1493fcb9 # v5
+        if: steps.generated.outputs.can_push == 'true'
+        with:
+          file_pattern: schema.json internal/agent/hyper/provider.json
           commit_message: "chore: auto-update files"
           branch: main
           commit_user_name: Charm
