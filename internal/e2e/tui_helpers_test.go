@@ -335,12 +335,7 @@ func openStartChatFromDashboard(t *testing.T, tui *TUITestInstance) {
 		return
 	}
 
-	if err := tui.WaitForText("Choose how you want to chat in this workspace.", 300*time.Millisecond); err != nil {
-		tui.SendKeys("c")
-	}
-	if err := tui.WaitForText("Choose how you want to chat in this workspace.", 5*time.Second); err == nil {
-		tui.SendKeys("\r")
-	}
+	tui.SendKeys("c")
 	require.NoError(t, tui.WaitForAnyText([]string{
 		"MCPs",
 		"Ready for instructions",

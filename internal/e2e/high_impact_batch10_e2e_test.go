@@ -280,51 +280,27 @@ func TestOnboardingAPIKeyInput_TUI(t *testing.T) {
 func TestDashboardQuickChatFromAnyTab_TUI(t *testing.T) {
 	skipUnlessCrushTUIE2E(t)
 
-	t.Run("C_FROM_RUNS_TAB_OPENS_CHAT", func(t *testing.T) {
-		fixture := newConfiguredFixture(t)
-		tui := launchFixtureTUI(t, fixture)
-		defer tui.Terminate()
+	for _, tc := range []struct {
+		name    string
+		keys    string
+		heading string
+	}{
+		{"C_FROM_RUNS_TAB_OPENS_CHAT", "\t", "Recent Runs"},
+		{"C_FROM_SESSIONS_TAB_OPENS_CHAT", "\t\t\t", "Chat Sessions"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tui := launchFixtureTUI(t, newConfiguredFixture(t))
+			defer tui.Terminate()
+			waitForDashboard(t, tui)
 
-		waitForDashboard(t, tui)
-
-		// Switch to Runs tab.
-		tui.SendKeys("3")
-		time.Sleep(300 * time.Millisecond)
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Recent Runs", "No runs yet",
-		}, 5*time.Second))
-
-		// Press 'c' to open chat from Runs tab.
-		tui.SendKeys("c")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
-		tui.SendKeys("\r")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"MCPs", "LSPs", fixtureLargeModelName,
-		}, 10*time.Second))
-	})
-
-	t.Run("C_FROM_SESSIONS_TAB_OPENS_CHAT", func(t *testing.T) {
-		fixture := newConfiguredFixture(t)
-		tui := launchFixtureTUI(t, fixture)
-		defer tui.Terminate()
-
-		waitForDashboard(t, tui)
-
-		// Switch to Sessions tab.
-		tui.SendKeys("5")
-		time.Sleep(300 * time.Millisecond)
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Chat Sessions", "Sessions",
-		}, 5*time.Second))
-
-		// Press 'c' to open chat.
-		tui.SendKeys("c")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
-		tui.SendKeys("\r")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"MCPs", "LSPs", fixtureLargeModelName,
-		}, 10*time.Second))
-	})
+			// Numbers select workspaces. Tab moves through dashboard sections.
+			tui.SendKeys(tc.keys)
+			require.NoError(t, tui.WaitForText(tc.heading, 5*time.Second))
+			tui.SendKeys("c")
+			waitForConfiguredLanding(t, tui)
+			require.NoError(t, tui.WaitForNoText(chatPickerPrompt, 5*time.Second))
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -350,13 +326,8 @@ func TestModelSwitchPersistsNewSession_TUI(t *testing.T) {
 		tui.SendKeys("\r")
 		require.NoError(t, tui.WaitForNoText("Switch Model", 10*time.Second))
 
-		// Open chat — should show the new model.
-		tui.SendKeys("j")
-		tui.SendKeys("j")
-		require.NoError(t, tui.WaitForText("New Chat", 5*time.Second))
-		tui.SendKeys("\r")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
-		tui.SendKeys("\r")
+		// Open embedded chat without going through the target picker.
+		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText(fixtureSmallModelName, 10*time.Second))
 
 		// Create a new session via the command palette.
