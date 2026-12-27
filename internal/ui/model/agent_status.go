@@ -27,19 +27,12 @@ type agentStatusMsg struct {
 	err       error
 }
 
-func (m *UI) statusSessionID() string {
-	if m.hasSession() {
-		return m.session.ID
-	}
-	return ""
-}
-
 func (m *UI) pollAgentStatus() tea.Cmd {
 	reader := m.agentStatusReader()
 	if reader == nil {
 		return nil
 	}
-	sessionID := m.statusSessionID()
+	sessionID := m.currentSessionID()
 	includeQueue := m.pillsExpanded && m.focusedPillSection == pillSectionQueue
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -52,7 +45,7 @@ func (m *UI) pollAgentStatus() tea.Cmd {
 // Only a completed poll schedules the next one, even on failure. This
 // bounds concurrent requests and keeps key and animation events independent.
 func (m *UI) applyAgentStatus(msg agentStatusMsg) tea.Cmd {
-	if msg.sessionID != m.statusSessionID() {
+	if msg.sessionID != m.currentSessionID() {
 		return m.pollAgentStatus()
 	}
 	next := tea.Tick(time.Second, func(time.Time) tea.Msg { return agentStatusTickMsg{} })

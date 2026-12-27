@@ -184,9 +184,6 @@ type UI struct {
 	session      *session.Session
 	sessionFiles []SessionFile
 
-	// keeps track of read files while we don't have a session id
-	sessionFileReads []string
-
 	// initialSessionID is set when loading a specific session on startup.
 	initialSessionID string
 	// continueLastSession is set to continue the most recent session on startup.
@@ -709,6 +706,12 @@ func (m *UI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pubsub.Event[notify.Notification]:
 		if cmd := m.handleAgentNotification(msg.Payload); cmd != nil {
 			cmds = append(cmds, cmd)
+		}
+	case fileCompletionMsg:
+		if msg.sessionID == m.currentSessionID() && !slices.ContainsFunc(m.attachments.List(), func(a message.Attachment) bool {
+			return a.LocalReadPath == msg.attachment.LocalReadPath
+		}) {
+			m.attachments.Update(msg.attachment)
 		}
 	case loadSessionMsg:
 		if m.forceCompactMode {
@@ -3691,6 +3694,11 @@ func (m *UI) insertCompletionText(text string) bool {
 	return true
 }
 
+type fileCompletionMsg struct {
+	sessionID  string
+	attachment message.Attachment
+}
+
 // insertFileCompletion inserts the selected file path into the textarea,
 // replacing the @query, and adds the file as an attachment.
 func (m *UI) insertFileCompletion(path string) tea.Cmd {
@@ -3700,35 +3708,36 @@ func (m *UI) insertFileCompletion(path string) tea.Cmd {
 	}
 	heightCmd := m.handleTextareaHeightChange(prevHeight)
 
+	sessionID := m.currentSessionID()
+	ws := m.com.Workspace
 	fileCmd := func() tea.Msg {
-		absPath, _ := filepath.Abs(path)
-
-		if m.hasSession() {
+		absPath, err := filepath.Abs(path)
+		if err != nil {
+			return nil
+		}
+		if sessionID != "" {
 			// Skip attachment if file was already read and hasn't been modified.
-			lastRead := m.com.Workspace.FileTrackerLastReadTime(context.Background(), m.session.ID, absPath)
+			lastRead := ws.FileTrackerLastReadTime(context.Background(), sessionID, absPath)
 			if !lastRead.IsZero() {
 				if info, err := os.Stat(path); err == nil && !info.ModTime().After(lastRead) {
 					return nil
 				}
 			}
-		} else if slices.Contains(m.sessionFileReads, absPath) {
-			return nil
 		}
-
-		m.sessionFileReads = append(m.sessionFileReads, absPath)
-
-		// Add file as attachment.
 		content, err := os.ReadFile(path)
 		if err != nil {
 			// If it fails, let the LLM handle it later.
 			return nil
 		}
-
-		return message.Attachment{
-			FilePath: path,
-			FileName: filepath.Base(path),
-			MimeType: mimeOf(content),
-			Content:  content,
+		return fileCompletionMsg{
+			sessionID: sessionID,
+			attachment: message.Attachment{
+				FilePath:      path,
+				FileName:      filepath.Base(path),
+				MimeType:      mimeOf(content),
+				Content:       content,
+				LocalReadPath: absPath,
+			},
 		}
 	}
 	return tea.Batch(heightCmd, fileCmd)
@@ -3892,6 +3901,13 @@ func (m *UI) hasSession() bool {
 	return m.session != nil && m.session.ID != ""
 }
 
+func (m *UI) currentSessionID() string {
+	if m.hasSession() {
+		return m.session.ID
+	}
+	return ""
+}
+
 // mimeOf detects the MIME type of the given content.
 func mimeOf(content []byte) string {
 	mimeBufferSize := min(512, len(content))
@@ -3961,19 +3977,23 @@ func (m *UI) sendMessage(content string, attachments ...message.Attachment) tea.
 		m.setState(uiChat, m.focus)
 	}
 
-	ctx := context.Background()
+	// Both commands must use the session and files from this send, even
+	// if the user switches chats before Bubble Tea runs them.
+	sessionID := m.session.ID
+	ws := m.com.Workspace
 	cmds = append(cmds, func() tea.Msg {
-		for _, path := range m.sessionFileReads {
-			m.com.Workspace.FileTrackerRecordRead(ctx, m.session.ID, path)
-			m.com.Workspace.LSPStart(ctx, path)
+		ctx := context.Background()
+		for _, a := range attachments {
+			if path := a.LocalReadPath; path != "" {
+				ws.FileTrackerRecordRead(ctx, sessionID, path)
+				ws.LSPStart(ctx, path)
+			}
 		}
 		return nil
 	})
 
-	// Capture session ID to avoid race with main goroutine updating m.session.
-	sessionID := m.session.ID
 	cmds = append(cmds, func() tea.Msg {
-		err := m.com.Workspace.AgentRun(context.Background(), sessionID, content, attachments...)
+		err := ws.AgentRun(context.Background(), sessionID, content, attachments...)
 		if err != nil {
 			isCancelErr := errors.Is(err, context.Canceled)
 			isPermissionErr := errors.Is(err, permission.ErrorPermissionDenied)
@@ -4237,7 +4257,6 @@ func (m *UI) newSession() tea.Cmd {
 	m.session = nil
 	m.remoteStatus.QueueItems = nil
 	m.sessionFiles = nil
-	m.sessionFileReads = nil
 	m.setState(uiLanding, uiFocusEditor)
 	m.textarea.Focus()
 	m.chat.Blur()

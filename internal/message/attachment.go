@@ -10,6 +10,9 @@ type Attachment struct {
 	FileName string
 	MimeType string
 	Content  []byte
+
+	// LocalReadPath identifies an @file completion for client-side read tracking.
+	LocalReadPath string `json:"-"`
 }
 
 func (a Attachment) IsText() bool  { return strings.HasPrefix(a.MimeType, "text/") }
