@@ -2338,6 +2338,11 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 		return tea.Batch(cmds...)
 	}
 
+	// Let open dialogs consume text before single-key shortcuts.
+	if m.dialog.HasDialogs() {
+		return m.handleDialogMsg(msg)
+	}
+
 	// Navigate to approvals view via bare 'a' (mirrors [a] toast hint).
 	// Only active when the editor is not focused to avoid capturing text input.
 	// TODO: inline approval — wire smithersClient.ApproveGate(approvalID) directly
@@ -2345,11 +2350,6 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(msg, m.keyMap.ViewApprovalsShort) && m.focus != uiFocusEditor && m.focus != uiFocusNav && m.state != uiSmithersView {
 		cmds = append(cmds, m.navigateToView("approvals"))
 		return tea.Batch(cmds...)
-	}
-
-	// Route all messages to dialog if one is open.
-	if m.dialog.HasDialogs() {
-		return m.handleDialogMsg(msg)
 	}
 
 	// Global workspace tab switching via number keys.

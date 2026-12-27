@@ -550,6 +550,7 @@ func (c *Commands) defaultCommands() []*CommandItem {
 		NewCommandItem(c.com.Styles, "tickets", "Work Items", "", ActionOpenTicketsView{}),
 		NewCommandItem(c.com.Styles, "smithers_prompts", "Prompt Templates", "", ActionOpenPromptsView{}),
 		NewCommandItem(c.com.Styles, "live_chat", "Live Chat", "", ActionOpenLiveChatView{}),
+		NewCommandItem(c.com.Styles, "chat_target_picker", "Choose Chat Target", "", ActionNavigate{View: "chat"}),
 		NewCommandItem(c.com.Styles, "scores", "Scores", "", ActionOpenScoresView{}),
 		NewCommandItem(c.com.Styles, "sql_browser", "SQL Browser", "", ActionOpenSQLView{}),
 		NewCommandItem(c.com.Styles, "triggers", "Cron Triggers", "", ActionOpenTriggersView{}),

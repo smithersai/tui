@@ -13,7 +13,17 @@ import (
 func TestChatTargetPicker_TUI(t *testing.T) {
 	skipUnlessCrushTUIE2E(t)
 
-	t.Run("START_CHAT_OPENS_PICKER_AND_ESCAPE_RETURNS_TO_DASHBOARD", func(t *testing.T) {
+	t.Run("DASHBOARD_SHORTCUT_OPENS_EMBEDDED_CHAT_DIRECTLY", func(t *testing.T) {
+		tui := launchFixtureTUI(t, newConfiguredFixture(t))
+		defer tui.Terminate()
+
+		waitForDashboard(t, tui)
+		tui.SendKeys("c")
+		waitForConfiguredLanding(t, tui)
+		require.NoError(t, tui.WaitForNoText(chatPickerPrompt, 5*time.Second))
+	})
+
+	t.Run("COMMAND_OPENS_PICKER_AND_ESCAPE_RETURNS_TO_DASHBOARD", func(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		obsAddr := reserveObservabilityAddr(t)
 
@@ -25,13 +35,12 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 		waitForDashboard(t, tui)
 		waitForObservabilityReady(t, obsAddr, 10*time.Second)
 
-		tui.SendKeys("c")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
+		openChatTargetPicker(t, tui)
 		require.NoError(t, tui.WaitForText("Smithers", 5*time.Second))
 
 		tui.SendKeys("\x1b")
-		require.NoError(t, tui.WaitForNoText("Choose how you want to chat in this workspace.", 5*time.Second))
-		waitForDashboard(t, tui)
+		require.NoError(t, tui.WaitForNoText(chatPickerPrompt, 5*time.Second))
+		require.NoError(t, tui.WaitForText("At a Glance", 10*time.Second))
 
 		waitForTraceSpan(t, obsAddr, 10*time.Second, func(span debugTraceSpan) bool {
 			return span.Name == "ui.navigation" && spanHasAttrs(span, map[string]string{
@@ -59,8 +68,7 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 		waitForDashboard(t, tui)
 		waitForObservabilityReady(t, obsAddr, 10*time.Second)
 
-		tui.SendKeys("c")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
+		openChatTargetPicker(t, tui)
 		tui.SendKeys("\r")
 
 		require.NoError(t, tui.WaitForAnyText([]string{
@@ -92,23 +100,23 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 		markerPath := filepath.Join(t.TempDir(), "opencode.log")
 		writeFakeChatAgent(t, fakeDir, "opencode", markerPath)
 
-		tui := launchFixtureTUIWithOptions(t, fixture, tuiLaunchOptions{
-			env:          chatTargetObservabilityEnv(obsAddr),
-			pathPrefixes: []string{fakeDir},
-		})
+		// Only the fake agent should be discoverable, regardless of host tools.
+		env := chatTargetObservabilityEnv(obsAddr)
+		env["PATH"] = fakeDir
+		tui := launchFixtureTUIWithOptions(t, fixture, tuiLaunchOptions{env: env})
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
 		waitForObservabilityReady(t, obsAddr, 10*time.Second)
 
-		tui.SendKeys("c")
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
+		openChatTargetPicker(t, tui)
 		require.NoError(t, tui.WaitForText("OpenCode", 10*time.Second))
-		selectChatTarget(t, tui, "OpenCode")
+		tui.SendKeys("j")
+		require.NoError(t, tui.WaitForText("▸ OpenCode", 5*time.Second))
 		tui.SendKeys("\r")
 
 		require.NoError(t, waitForFileText(markerPath, "launched", 10*time.Second))
-		require.NoError(t, tui.WaitForText("Choose how you want to chat in this workspace.", 10*time.Second))
+		require.NoError(t, tui.WaitForText(chatPickerPrompt, 10*time.Second))
 
 		waitForTraceSpan(t, obsAddr, 10*time.Second, func(span debugTraceSpan) bool {
 			return span.Name == "ui.navigation" && spanHasAttrs(span, map[string]string{
@@ -126,40 +134,25 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 	})
 }
 
+const chatPickerPrompt = "Choose how you want to chat in this workspace."
+
+func openChatTargetPicker(t *testing.T, tui *TUITestInstance) {
+	t.Helper()
+
+	openCommandsPalette(t, tui)
+	tui.SendKeys("target")
+	require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
+	require.NoError(t, tui.WaitForText("Choose Chat Target", 5*time.Second))
+	tui.SendKeys("\r")
+	require.NoError(t, tui.WaitForText(chatPickerPrompt, 10*time.Second))
+}
+
 func chatTargetObservabilityEnv(addr string) map[string]string {
 	return map[string]string{
 		"CRUSH_OBSERVABILITY_ADDR":               addr,
 		"CRUSH_OBSERVABILITY_TRACE_BUFFER_SIZE":  "128",
 		"CRUSH_OBSERVABILITY_TRACE_SAMPLE_RATIO": "1",
 	}
-}
-
-func selectChatTarget(t *testing.T, tui *TUITestInstance, name string) {
-	t.Helper()
-
-	order := []string{
-		"Smithers",
-		"Claude Code",
-		"Codex",
-		"OpenCode",
-		"Gemini",
-		"Kimi",
-		"Amp",
-		"Forge",
-	}
-
-	for idx, target := range order {
-		if target != name {
-			continue
-		}
-		for range idx {
-			tui.SendKeys("j")
-			time.Sleep(150 * time.Millisecond)
-		}
-		return
-	}
-
-	t.Fatalf("chat target %q was not selectable\nBuffer:\n%s", name, tui.Snapshot())
 }
 
 func writeFakeChatAgent(t *testing.T, dir, binaryName, markerPath string) string {
