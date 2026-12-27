@@ -263,3 +263,25 @@ func TestToolResultOutputString_NilResult(t *testing.T) {
 	result := toolResultOutputString(nil)
 	assert.Equal(t, "", result, "nil result should return empty string")
 }
+
+func FuzzLoopDetectionResultBoundaries(f *testing.F) {
+	f.Add("first", "second")
+	f.Add("", "")
+	f.Add("\x00", "雪\x00")
+	f.Fuzz(func(t *testing.T, first, second string) {
+		// A single text result can contain the same bytes as another call.
+		one := makeToolStep("read", "{}", first+"\x00list\x00{}\x00"+second)
+		two := makeStep(
+			[]fantasy.ToolCallContent{
+				{ToolCallID: "1", ToolName: "read", Input: "{}"},
+				{ToolCallID: "2", ToolName: "list", Input: "{}"},
+			},
+			[]fantasy.ToolResultContent{
+				{ToolCallID: "1", Result: fantasy.ToolResultOutputContentText{Text: first}},
+				{ToolCallID: "2", Result: fantasy.ToolResultOutputContentText{Text: second}},
+			},
+		)
+		assert.False(t, hasRepeatedToolCalls([]fantasy.StepResult{one, two}, 2, 1))
+		assert.True(t, hasRepeatedToolCalls([]fantasy.StepResult{two, two}, 2, 1))
+	})
+}

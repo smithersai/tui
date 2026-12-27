@@ -2,6 +2,7 @@ package agent
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"io"
 
@@ -55,17 +56,22 @@ func getToolInteractionSignature(content fantasy.ResponseContent) string {
 	}
 
 	h := sha256.New()
+	// Prefix each field with its byte length so text containing a NUL
+	// cannot be mistaken for the start of another tool interaction.
+	var size [8]byte
+	writeField := func(value string) {
+		binary.BigEndian.PutUint64(size[:], uint64(len(value)))
+		h.Write(size[:])
+		io.WriteString(h, value)
+	}
 	for _, tc := range toolCalls {
 		output := ""
 		if tr, ok := resultsByID[tc.ToolCallID]; ok {
 			output = toolResultOutputString(tr.Result)
 		}
-		io.WriteString(h, tc.ToolName)
-		io.WriteString(h, "\x00")
-		io.WriteString(h, tc.Input)
-		io.WriteString(h, "\x00")
-		io.WriteString(h, output)
-		io.WriteString(h, "\x00")
+		writeField(tc.ToolName)
+		writeField(tc.Input)
+		writeField(output)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
