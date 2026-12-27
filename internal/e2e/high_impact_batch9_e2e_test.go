@@ -282,9 +282,17 @@ func TestMemoryDetailMode_TUI(t *testing.T) {
 		require.NoError(t, tui.WaitForText("CODEPLANE › Memory", 10*time.Second))
 		require.NoError(t, tui.WaitForText("No memory facts found.", 5*time.Second))
 		tui.SendKeys("\r")
-		require.Never(t, func() bool {
-			return !tui.matchesText("No memory facts found.") || tui.matchesText("Memory › Detail")
-		}, 500*time.Millisecond, pollInterval)
+		// Sample synchronously so no capture can outlive the tmux session.
+		deadline := time.Now().Add(500 * time.Millisecond)
+		for {
+			screen := normalizeTerminalText(tui.bufferText())
+			require.Contains(t, screen, normalizeTerminalText("No memory facts found."))
+			require.NotContains(t, screen, normalizeTerminalText("Memory › Detail"))
+			if !time.Now().Before(deadline) {
+				break
+			}
+			time.Sleep(pollInterval)
+		}
 
 		tui.SendKeys("\x1b")
 	})
