@@ -480,3 +480,21 @@ func TestChangesView_DeleteBookmarkFlow(t *testing.T) {
 	assert.Contains(t, cv.actionMsg, "Deleted bookmark")
 	_ = refreshCmd
 }
+
+func TestChangesView_FirstLoadFetchesSelection(t *testing.T) {
+	t.Parallel()
+	manager := &mockChangeManager{diffs: map[string]string{"abc": "first diff"}}
+	v := newChangesViewWithClient("changes", changesModeList, manager)
+	_, cmd := v.Update(changesLoadedMsg{changes: []jjhub.Change{{ChangeID: "abc"}}})
+	require.NotNil(t, cmd)
+	batch, ok := cmd().(tea.BatchMsg)
+	require.True(t, ok)
+	require.Len(t, batch, 2)
+	for _, load := range batch {
+		v.Update(load())
+	}
+	require.Contains(t, v.detailCache, "abc")
+	require.Equal(t, "first diff", v.diffCache["abc"])
+	require.False(t, v.detailLoading["abc"])
+	require.False(t, v.diffLoading["abc"])
+}

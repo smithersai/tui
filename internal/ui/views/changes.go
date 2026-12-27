@@ -386,7 +386,7 @@ func (v *ChangesView) Update(msg tea.Msg) (View, tea.Cmd) {
 		v.err = nil
 		v.clampCursor()
 		if len(v.changes) > 0 {
-			cmds = append(cmds, v.onCursorMoved())
+			return v, v.onCursorMoved()
 		}
 		return v, nil
 
