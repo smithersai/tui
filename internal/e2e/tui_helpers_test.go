@@ -45,9 +45,17 @@ type tuiLaunchOptions struct {
 	workingDir   string
 }
 
-func launchTUI(t *testing.T, args ...string) *TUITestInstance {
+func launchSmithersTUI(t *testing.T) *TUITestInstance {
 	t.Helper()
-	return launchTUIWithOptions(t, tuiLaunchOptions{args: args})
+
+	fixture := newConfiguredFixture(t)
+	writeFixtureConfig(t, fixture.workingDir, `{
+  "smithers": {
+    "dbPath": ".smithers/smithers.db",
+    "workflowDir": ".smithers/workflows"
+  }
+}`)
+	return launchFixtureTUI(t, fixture)
 }
 
 func launchTUIWithOptions(t *testing.T, opts tuiLaunchOptions) *TUITestInstance {
@@ -607,7 +615,7 @@ func newConfiguredFixture(t *testing.T) tuiFixture {
 		workingDir: t.TempDir(),
 		envVars:    offlineProviderEnv(),
 	}
-	writeGlobalConfig(t, fixture.configDir, configuredFixtureConfig)
+	writeFixtureConfig(t, fixture.configDir, configuredFixtureConfig)
 	require.NoError(t, os.WriteFile(filepath.Join(fixture.workingDir, "AGENTS.md"), []byte("fixture context\n"), 0o644))
 	return fixture
 }
@@ -621,7 +629,7 @@ func newOnboardingFixture(t *testing.T) tuiFixture {
 		workingDir: t.TempDir(),
 		envVars:    offlineProviderEnv(),
 	}
-	writeGlobalConfig(t, fixture.configDir, onboardingFixtureConfig)
+	writeFixtureConfig(t, fixture.configDir, onboardingFixtureConfig)
 	require.NoError(t, os.WriteFile(filepath.Join(fixture.workingDir, "AGENTS.md"), []byte("fixture context\n"), 0o644))
 	return fixture
 }

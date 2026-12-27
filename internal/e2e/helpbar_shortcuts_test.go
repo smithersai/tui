@@ -10,20 +10,11 @@ import (
 func TestHelpbarShortcuts_TUI(t *testing.T) {
 	skipUnlessCrushTUIE2E(t)
 
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	writeGlobalConfig(t, configDir, `{
-  "smithers": {
-    "dbPath": ".smithers/smithers.db",
-    "workflowDir": ".smithers/workflows"
-  }
-}`)
-
-	t.Setenv("CRUSH_GLOBAL_CONFIG", configDir)
-	t.Setenv("CRUSH_GLOBAL_DATA", dataDir)
-
-	tui := launchTUI(t)
+	tui := launchSmithersTUI(t)
 	defer tui.Terminate()
+
+	// Fit the full shortcut bar, including the trailing help binding.
+	resizeTmuxPane(t, tui, 180, 40)
 
 	require.NoError(t, tui.WaitForAnyText([]string{"CRUSH", "SMITHERS"}, 15*time.Second))
 	require.NoError(t, tui.WaitForText("enter", 15*time.Second))
@@ -40,7 +31,7 @@ func TestHelpbarShortcuts_TUI(t *testing.T) {
 		"Runs [All]", "No runs found", "Loading runs", "toggle details",
 	}, 10*time.Second))
 
-	tuiApprovals := launchTUI(t)
+	tuiApprovals := launchSmithersTUI(t)
 	defer tuiApprovals.Terminate()
 
 	require.NoError(t, tuiApprovals.WaitForAnyText([]string{"CRUSH", "SMITHERS"}, 15*time.Second))
@@ -49,5 +40,6 @@ func TestHelpbarShortcuts_TUI(t *testing.T) {
 		"CRUSH › Approvals",
 		"SMITHERS › Approvals",
 		"SMITHERS › Pending Approvals",
+		"CODEPLANE › Pending Approvals",
 	}, 10*time.Second))
 }
