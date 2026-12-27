@@ -154,8 +154,10 @@ func createFileTree(sortedPaths []string, rootPath string) []*TreeNode {
 	root := []*TreeNode{}
 	pathMap := make(map[string]*TreeNode)
 
+	// On Windows, a listing and its root may use different separators.
+	rootPath = filepath.FromSlash(rootPath)
 	for _, path := range sortedPaths {
-		relativePath := strings.TrimPrefix(path, rootPath)
+		relativePath := strings.TrimPrefix(filepath.FromSlash(path), rootPath)
 		parts := strings.Split(relativePath, string(filepath.Separator))
 		currentPath := ""
 		var parentPath string

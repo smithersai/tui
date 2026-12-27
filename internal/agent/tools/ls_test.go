@@ -78,6 +78,20 @@ func TestCreateFileTree_NestedDirs(t *testing.T) {
 	assert.Empty(t, readme.Children)
 }
 
+func TestCreateFileTree_SlashPathsWithNativeRoot(t *testing.T) {
+	t.Parallel()
+
+	root := filepath.FromSlash("/project")
+	tree := createFileTree([]string{"/project/src/", filepath.Join(root, "src", "main.go")}, root)
+
+	require.Len(t, tree, 1)
+	require.Equal(t, "src", tree[0].Name)
+	require.Equal(t, NodeTypeDirectory, tree[0].Type)
+	require.Len(t, tree[0].Children, 1)
+	require.Equal(t, "main.go", tree[0].Children[0].Name)
+	require.Equal(t, filepath.Join("src", "main.go"), tree[0].Children[0].Path)
+}
+
 func TestCreateFileTree_EmptyPaths(t *testing.T) {
 	tree := createFileTree([]string{}, "/project")
 
