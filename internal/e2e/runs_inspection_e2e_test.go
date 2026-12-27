@@ -424,7 +424,7 @@ func TestRunsAndInspection(t *testing.T) {
 			s.WaitForAnyText([]string{"snapshots", "t"}, 10*time.Second)
 
 			openSnapshotsWithRetry(t, s)
-			s.WaitForAnyText([]string{"Snapshots", "Workflow started", "Review auth running"}, 10*time.Second)
+			s.WaitForText("Workflow started", 10*time.Second)
 			s.AssertVisible("Snapshots")
 			s.AssertVisible("Workflow started")
 
@@ -616,7 +616,7 @@ func TestRunsAndInspection(t *testing.T) {
 			s.WaitForAnyText([]string{"snapshots", "t"}, 10*time.Second)
 
 			openSnapshotsWithRetry(t, s)
-			s.WaitForAnyText([]string{"Snapshots", "Workflow started", "Review auth running"}, 10*time.Second)
+			s.WaitForText("Workflow started", 10*time.Second)
 			s.AssertVisible("Snapshots")
 
 			waitForTraceSpan(t, obsAddr, 10*time.Second, func(span debugTraceSpan) bool {

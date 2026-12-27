@@ -442,34 +442,20 @@ func TestToggleSidebar_TUI(t *testing.T) {
 		waitForDashboard(t, tui)
 		openStartChatFromDashboard(t, tui)
 
-		// Open command palette and toggle sidebar.
-		openCommandsPalette(t, tui)
-		tui.SendKeys("Toggle Sidebar")
-		require.NoError(t, tui.WaitForText("Toggle Sidebar", 5*time.Second))
-		tui.SendKeys("\r")
-		if err := tui.WaitForNoText("Commands", 2*time.Second); err != nil {
-			tui.SendKeys("\x1b")
-			require.NoError(t, tui.WaitForNoText("Commands", 5*time.Second))
+		require.NoError(t, tui.WaitForText("[<] Hide", 5*time.Second))
+		toggle := func() {
+			t.Helper()
+			openCommandsPalette(t, tui)
+			tui.SendText("toggle tabs sidebar")
+			require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
+			require.NoError(t, tui.WaitForText("Toggle Tabs Sidebar", 5*time.Second))
+			tui.SendKeys("\r")
+			require.NoError(t, tui.WaitForNoText("Toggle Tabs Sidebar", 5*time.Second))
 		}
-
-		// The sidebar should be toggled. The app should not crash.
-		// Wait a moment for the layout to settle.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"SMITHERS", fixtureLargeModelName, "Ready?",
-		}, 5*time.Second))
-
-		// Toggle it back.
-		openCommandsPalette(t, tui)
-		tui.SendKeys("Toggle Sidebar")
-		require.NoError(t, tui.WaitForText("Toggle Sidebar", 5*time.Second))
-		tui.SendKeys("\r")
-		if err := tui.WaitForNoText("Commands", 2*time.Second); err != nil {
-			tui.SendKeys("\x1b")
-			require.NoError(t, tui.WaitForNoText("Commands", 5*time.Second))
-		}
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"SMITHERS", fixtureLargeModelName, "Ready?",
-		}, 5*time.Second))
+		toggle()
+		require.NoError(t, tui.WaitForNoText("[<] Hide", 5*time.Second))
+		toggle()
+		require.NoError(t, tui.WaitForText("[<] Hide", 5*time.Second))
 	})
 }
 

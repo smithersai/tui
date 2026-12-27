@@ -226,20 +226,20 @@ func TestMemoryBrowserView_TUI(t *testing.T) {
 
 	t.Run("MEMORY_VIEW_OPENS_AND_SHOWS_STATE", func(t *testing.T) {
 		fixture := newConfiguredFixture(t)
+		writeSmithersConfig(t, fixture.workingDir, "", emptyMemoryDB(t))
 		tui := launchFixtureTUI(t, fixture)
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
 
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Memory Browser")
+		tui.SendText("memory browser")
+		require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
 		require.NoError(t, tui.WaitForText("Memory Browser", 5*time.Second))
 		tui.SendKeys("\r")
 
 		// Should land on the memory view.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Memory", "Loading memory facts", "No memory facts found", "Error",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("No memory facts found.", 10*time.Second))
 
 		// The help bar should show navigation/recall hints.
 		require.NoError(t, tui.WaitForAnyText([]string{
@@ -252,19 +252,19 @@ func TestMemoryBrowserView_TUI(t *testing.T) {
 
 	t.Run("MEMORY_VIEW_NAVIGATION_STABLE", func(t *testing.T) {
 		fixture := newConfiguredFixture(t)
+		writeSmithersConfig(t, fixture.workingDir, "", emptyMemoryDB(t))
 		tui := launchFixtureTUI(t, fixture)
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
 
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Memory Browser")
+		tui.SendText("memory browser")
+		require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
 		require.NoError(t, tui.WaitForText("Memory Browser", 5*time.Second))
 		tui.SendKeys("\r")
 
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Memory", "Loading memory facts", "No memory facts found", "Error",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("No memory facts found.", 10*time.Second))
 
 		// j/k navigation should not crash.
 		tui.SendKeys("j")
@@ -272,9 +272,7 @@ func TestMemoryBrowserView_TUI(t *testing.T) {
 		tui.SendKeys("k")
 
 		// View still present.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Memory", "No memory facts found", "Error",
-		}, 5*time.Second))
+		require.NoError(t, tui.WaitForText("No memory facts found.", 10*time.Second))
 
 		tui.SendKeys("\x1b")
 	})
@@ -537,7 +535,8 @@ func TestCommandPaletteViewRoundtrip_TUI(t *testing.T) {
 
 		// 2. Open Memory Browser.
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Memory Browser")
+		tui.SendText("memory browser")
+		require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
 		require.NoError(t, tui.WaitForText("Memory Browser", 5*time.Second))
 		tui.SendKeys("\r")
 		require.NoError(t, tui.WaitForAnyText([]string{
