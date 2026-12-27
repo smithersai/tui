@@ -298,7 +298,8 @@ type UI struct {
 	// detailsOpen tracks whether the details panel is open (in compact mode)
 	detailsOpen bool
 
-	remoteStatus workspace.AgentStatus
+	remoteStatus       workspace.AgentStatus
+	permissionRevision uint64
 
 	// pills state
 	pillsExpanded      bool
@@ -1753,6 +1754,7 @@ func (m *UI) handleDialogMsg(msg tea.Msg) tea.Cmd {
 	case dialog.ActionToggleYoloMode:
 		yolo := !m.com.Workspace.PermissionSkipRequests()
 		m.com.Workspace.PermissionSetSkipRequests(yolo)
+		m.permissionRevision++
 		m.remoteStatus.SkipRequests = yolo
 		m.setEditorPrompt(yolo)
 		m.dialog.CloseDialog(dialog.CommandsID)

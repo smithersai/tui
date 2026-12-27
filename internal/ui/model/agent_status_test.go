@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/crush/internal/proto"
 	"github.com/charmbracelet/crush/internal/session"
 	"github.com/charmbracelet/crush/internal/ui/anim"
+	"github.com/charmbracelet/crush/internal/ui/dialog"
 	"github.com/charmbracelet/crush/internal/workspace"
 	"github.com/stretchr/testify/require"
 )
@@ -118,4 +119,45 @@ func TestRemoteAgentStatusSessionChange(t *testing.T) {
 	_, next := ui.Update(agentStatusMsg{sessionID: "current", err: context.DeadlineExceeded})
 	require.NotNil(t, next)
 	require.Equal(t, 2, ui.promptQueue)
+}
+
+type permissionStatusWorkspace struct {
+	workspace.Workspace
+	skip bool
+}
+
+func (w *permissionStatusWorkspace) PermissionSkipRequests() bool        { return w.skip }
+func (w *permissionStatusWorkspace) PermissionSetSkipRequests(skip bool) { w.skip = skip }
+func (w *permissionStatusWorkspace) ReadAgentStatus(context.Context, string, bool) (workspace.AgentStatus, error) {
+	return workspace.AgentStatus{Ready: true, SkipRequests: w.skip}, nil
+}
+
+type togglePermissionDialog struct{ dialog.Dialog }
+
+func (togglePermissionDialog) ID() string                      { return dialog.CommandsID }
+func (togglePermissionDialog) HandleMsg(tea.Msg) dialog.Action { return dialog.ActionToggleYoloMode{} }
+
+func TestRemoteAgentStatusPermissionChange(t *testing.T) {
+	t.Parallel()
+	ui := newShortcutTestUI()
+	w := &permissionStatusWorkspace{}
+	ui.com.Workspace = w
+	ui.setEditorPrompt(false)
+
+	stale := ui.pollAgentStatus()()
+	ui.dialog.OpenDialog(togglePermissionDialog{})
+	ui.handleDialogMsg(tea.KeyPressMsg{Code: tea.KeyEnter})
+	require.True(t, w.skip)
+	_, retry := ui.Update(stale)
+	require.True(t, ui.displaySkipRequests(), "an older poll must not hide the warning after a toggle")
+	require.Equal(t, "Yolo mode!", ui.textarea.Placeholder)
+	require.NotNil(t, retry)
+	ui.Update(retry())
+	require.True(t, ui.displaySkipRequests())
+
+	// A later change from a different client must update the prompt too.
+	w.skip = false
+	ui.Update(ui.pollAgentStatus()())
+	require.False(t, ui.displaySkipRequests())
+	require.Contains(t, ui.textarea.View(), ">")
 }

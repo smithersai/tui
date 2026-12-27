@@ -22,9 +22,10 @@ func (m *UI) agentStatusReader() agentStatusReader {
 type agentStatusTickMsg struct{}
 
 type agentStatusMsg struct {
-	sessionID string
-	status    workspace.AgentStatus
-	err       error
+	sessionID          string
+	permissionRevision uint64
+	status             workspace.AgentStatus
+	err                error
 }
 
 func (m *UI) pollAgentStatus() tea.Cmd {
@@ -33,19 +34,21 @@ func (m *UI) pollAgentStatus() tea.Cmd {
 		return nil
 	}
 	sessionID := m.currentSessionID()
+	revision := m.permissionRevision
 	includeQueue := m.pillsExpanded && m.focusedPillSection == pillSectionQueue
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		status, err := reader.ReadAgentStatus(ctx, sessionID, includeQueue)
-		return agentStatusMsg{sessionID: sessionID, status: status, err: err}
+		return agentStatusMsg{sessionID: sessionID, permissionRevision: revision, status: status, err: err}
 	}
 }
 
 // Only a completed poll schedules the next one, even on failure. This
 // bounds concurrent requests and keeps key and animation events independent.
 func (m *UI) applyAgentStatus(msg agentStatusMsg) tea.Cmd {
-	if msg.sessionID != m.currentSessionID() {
+	// A poll started before a local toggle can carry an outdated warning.
+	if msg.sessionID != m.currentSessionID() || msg.permissionRevision != m.permissionRevision {
 		return m.pollAgentStatus()
 	}
 	next := tea.Tick(time.Second, func(time.Time) tea.Msg { return agentStatusTickMsg{} })
@@ -53,6 +56,9 @@ func (m *UI) applyAgentStatus(msg agentStatusMsg) tea.Cmd {
 		return next
 	}
 
+	if msg.status.SkipRequests != m.remoteStatus.SkipRequests {
+		m.setEditorPrompt(msg.status.SkipRequests)
+	}
 	m.remoteStatus = msg.status
 	spinning := msg.status.Busy && m.hasSession() && hasInProgressTodo(m.session.Todos)
 	startSpinner := spinning && !m.todoIsSpinning
