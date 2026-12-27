@@ -468,8 +468,8 @@ func (c *Config) setDefaults(workingDir, dataDir string) {
 	// Apply defaults to LSP configurations
 	c.applyLSPDefaults()
 
-	// Add the default context paths if they are not already present
-	c.Options.ContextPaths = append(defaultContextPaths, c.Options.ContextPaths...)
+	// Use a private slice so sorting does not mutate the shared defaults.
+	c.Options.ContextPaths = slices.Concat(defaultContextPaths, c.Options.ContextPaths)
 	slices.Sort(c.Options.ContextPaths)
 	c.Options.ContextPaths = slices.Compact(c.Options.ContextPaths)
 

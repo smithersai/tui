@@ -67,6 +67,18 @@ func TestConfig_setDefaults(t *testing.T) {
 	}
 }
 
+func TestConfig_setDefaultsOwnsContextPaths(t *testing.T) {
+	t.Parallel()
+
+	defaults := slices.Clone(defaultContextPaths)
+	cfg := &Config{}
+	cfg.setDefaults(t.TempDir(), "")
+
+	require.Equal(t, defaults, defaultContextPaths)
+	require.NotEmpty(t, cfg.Options.ContextPaths)
+	require.NotSame(t, &defaultContextPaths[0], &cfg.Options.ContextPaths[0])
+}
+
 func TestConfig_setDefaultsObservabilityEnvOverrides(t *testing.T) {
 	t.Setenv("CODEPLANE_OBSERVABILITY_ADDR", "127.0.0.1:9464")
 	t.Setenv("CODEPLANE_TRACE_BUFFER_SIZE", "2048")
