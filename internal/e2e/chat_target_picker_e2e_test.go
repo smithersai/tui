@@ -1,7 +1,9 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,13 +16,26 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 	skipUnlessCrushTUIE2E(t)
 
 	t.Run("DASHBOARD_SHORTCUT_OPENS_EMBEDDED_CHAT_DIRECTLY", func(t *testing.T) {
-		tui := launchFixtureTUI(t, newConfiguredFixture(t))
+		obsAddr := reserveObservabilityAddr(t)
+		tui := launchFixtureTUIWithOptions(t, newConfiguredFixture(t), tuiLaunchOptions{
+			env: chatTargetObservabilityEnv(obsAddr),
+		})
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
+		waitForObservabilityReady(t, obsAddr, 10*time.Second)
 		tui.SendKeys("c")
 		waitForConfiguredLanding(t, tui)
 		require.NoError(t, tui.WaitForNoText(chatPickerPrompt, 5*time.Second))
+		waitForHTTP(t, "http://"+obsAddr+"/debug/traces?limit=200", 5*time.Second, func(resp *http.Response) error {
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var spans []debugTraceSpan
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(&spans))
+			for _, span := range spans {
+				require.NotEqual(t, "chat_picker", span.Attributes["codeplane.ui.target"])
+			}
+			return nil
+		})
 	})
 
 	t.Run("COMMAND_OPENS_PICKER_AND_ESCAPE_RETURNS_TO_DASHBOARD", func(t *testing.T) {
@@ -44,13 +59,13 @@ func TestChatTargetPicker_TUI(t *testing.T) {
 
 		waitForTraceSpan(t, obsAddr, 10*time.Second, func(span debugTraceSpan) bool {
 			return span.Name == "ui.navigation" && spanHasAttrs(span, map[string]string{
-				"codeplane.ui.entrypoint": "dashboard",
+				"codeplane.ui.entrypoint": "command_palette",
 				"codeplane.ui.target":     "chat_picker",
 				"codeplane.ui.result":     "ok",
 			})
 		})
 		waitForMetricAtLeast(t, obsAddr, "codeplane_ui_navigation_total", map[string]string{
-			"entrypoint": "dashboard",
+			"entrypoint": "command_palette",
 			"target":     "chat_picker",
 			"result":     "ok",
 		}, 1, 10*time.Second)

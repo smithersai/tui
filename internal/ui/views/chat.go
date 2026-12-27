@@ -1,6 +1,7 @@
 package views
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -59,6 +60,9 @@ type chatTarget struct {
 // ChatView lets the user choose between embedded Smithers chat and installed
 // external CLI agents.
 type ChatView struct {
+	// OpenSource identifies the navigation entry point for picker telemetry.
+	OpenSource string
+
 	client *smithers.Client
 
 	targets []chatTarget
@@ -85,16 +89,17 @@ func NewChatView(client *smithers.Client) *ChatView {
 // Init records that the picker was opened and refreshes installed external
 // agents when a Smithers client is available.
 func (v *ChatView) Init() tea.Cmd {
+	source := cmp.Or(v.OpenSource, "unknown")
 	externalTargets := max(0, len(v.targets)-1)
 
-	slog.Info("Chat target picker opened", "source", "dashboard", "has_client", v.client != nil)
+	slog.Info("Chat target picker opened", "source", source, "has_client", v.client != nil)
 	event.ChatTargetPickerOpened(
-		"source", "dashboard",
+		"source", source,
 		"has_client", v.client != nil,
 		"total_targets", len(v.targets),
 		"external_targets", externalTargets,
 	)
-	observability.RecordUINavigation("dashboard", "chat_picker", "ok",
+	observability.RecordUINavigation(source, "chat_picker", "ok",
 		attribute.Bool("crush.chat.has_client", v.client != nil),
 		attribute.Int("crush.chat.total_targets", len(v.targets)),
 		attribute.Int("crush.chat.external_targets", externalTargets),

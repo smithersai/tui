@@ -122,7 +122,8 @@ type openEditorMsg struct {
 //
 // TODO: route this message through the view stack router once it lands.
 type NavigateToViewMsg struct {
-	View string
+	View   string
+	Source string
 }
 
 type (
@@ -1804,7 +1805,7 @@ func (m *UI) handleDialogMsg(msg tea.Msg) tea.Cmd {
 		m.dialog.CloseDialog(dialog.CommandsID)
 	case dialog.ActionNavigate:
 		m.dialog.CloseDialog(dialog.CommandsID)
-		cmds = append(cmds, m.navigateToView(msg.View))
+		cmds = append(cmds, util.CmdHandler(NavigateToViewMsg{View: msg.View, Source: "command_palette"}))
 	case dialog.ActionToggleThinking:
 		cmds = append(cmds, func() tea.Msg {
 			cfg := m.com.Config()
@@ -2198,6 +2199,9 @@ func (m *UI) handleNavigateToView(msg NavigateToViewMsg) tea.Cmd {
 	default:
 		// Try the view registry for any registered views.
 		if v, ok := m.viewRegistry.Open(view, m.smithersClient); ok {
+			if picker, ok := v.(*views.ChatView); ok {
+				picker.OpenSource = msg.Source
+			}
 			cmd := m.viewRouter.Push(v, m.width, m.height)
 			m.setState(uiSmithersView, uiFocusMain)
 			return cmd
@@ -3830,7 +3834,7 @@ func (m *UI) handleViewResult(result tea.Msg) []tea.Cmd {
 		m.viewRouter.Reset()
 		m.setState(uiLanding, uiFocusEditor)
 	case views.DashboardNavigateMsg:
-		if cmd := m.handleNavigateToView(NavigateToViewMsg{View: msg.View}); cmd != nil {
+		if cmd := m.handleNavigateToView(NavigateToViewMsg{View: msg.View, Source: "dashboard"}); cmd != nil {
 			cmds = append(cmds, cmd)
 		}
 	case views.OpenRunInspectMsg:

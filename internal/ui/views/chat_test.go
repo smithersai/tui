@@ -35,7 +35,7 @@ func TestChatView_Init_NoClient_RecordsPickerOpen(t *testing.T) {
 	cmd := v.Init()
 	require.Nil(t, cmd)
 
-	attrs := requireChatSpanAttrs(t, "dashboard", "chat_picker", "ok")
+	attrs := requireChatSpanAttrs(t, "unknown", "chat_picker", "ok")
 	require.Equal(t, false, attrs["crush.chat.has_client"])
 	require.EqualValues(t, 1, attrs["crush.chat.total_targets"])
 }
