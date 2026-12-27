@@ -3,6 +3,7 @@ package log
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,10 +14,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func setupFileLogger(t *testing.T, logFile string, debug bool, writers ...io.Writer) {
+	t.Helper()
+	previous, wasInitialized := slog.Default(), Initialized()
+	rotator := setup(logFile, debug, writers...)
+	require.NotNil(t, rotator)
+	t.Cleanup(func() {
+		slog.SetDefault(previous)
+		initialized.Store(wasInitialized)
+		require.NoError(t, rotator.Close())
+	})
+}
+
 func TestSetup_DebugLevel(t *testing.T) {
 	logFile := filepath.Join(t.TempDir(), "debug.log")
 
-	Setup(logFile, true)
+	setupFileLogger(t, logFile, true)
 
 	assert.True(t, Initialized(), "Initialized() should return true after Setup")
 
@@ -28,7 +41,7 @@ func TestSetup_DebugLevel(t *testing.T) {
 func TestSetup_InfoLevel(t *testing.T) {
 	logFile := filepath.Join(t.TempDir(), "info.log")
 
-	Setup(logFile, false)
+	setupFileLogger(t, logFile, false)
 
 	assert.True(t, Initialized(), "Initialized() should return true after Setup")
 
@@ -63,7 +76,7 @@ func TestSetup_FileAndWriter(t *testing.T) {
 	logFile := filepath.Join(t.TempDir(), "combo.log")
 	var buf bytes.Buffer
 
-	Setup(logFile, true, &buf)
+	setupFileLogger(t, logFile, true, &buf)
 
 	assert.True(t, Initialized(), "Initialized() should return true after Setup with file and writer")
 

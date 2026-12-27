@@ -71,7 +71,7 @@ func TestListPrompts_Filesystem(t *testing.T) {
 	assert.ElementsMatch(t, []string{"implement", "review"}, ids)
 	// EntryFile should be relative
 	for _, p := range prompts {
-		assert.Contains(t, p.EntryFile, ".smithers/prompts/")
+		assert.Equal(t, filepath.Join(".smithers", "prompts", p.ID+".mdx"), p.EntryFile)
 	}
 }
 

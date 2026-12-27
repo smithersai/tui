@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -238,37 +236,29 @@ func TestWithWorkingDir_SetField(t *testing.T) {
 // TestWorkingDir_SetOnCmd verifies that cmd.Dir is set to c.workingDir.
 // We use a helper binary that prints its working directory.
 func TestWorkingDir_SetOnCmd(t *testing.T) {
-	// Use 'pwd' or the Go test binary to confirm working directory.
-	pwdBin, err := exec.LookPath("pwd")
-	if err != nil {
-		t.Skip("'pwd' binary not found; skipping working-dir test")
+	// Run this test in a child process instead of depending on pwd, which
+	// can translate native Windows paths into MSYS paths.
+	const expectedDir = "SMITHERS_TEST_EXPECTED_WORKING_DIR"
+	if path := os.Getenv(expectedDir); path != "" {
+		want, err := os.Stat(path)
+		require.NoError(t, err)
+		got, err := os.Stat(".")
+		require.NoError(t, err)
+		require.True(t, os.SameFile(want, got))
+		return
 	}
 
-	tmpDir, err := os.MkdirTemp("", "exec-test-*")
+	binary, err := os.Executable()
 	require.NoError(t, err)
-	defer os.RemoveAll(tmpDir)
-
+	tmpDir := t.TempDir()
+	t.Setenv(expectedDir, tmpDir)
 	c := NewClient(
-		WithBinaryPath(pwdBin),
+		WithBinaryPath(binary),
 		WithWorkingDir(tmpDir),
 		withLookPath(exec.LookPath),
 	)
-
-	out, err := c.execSmithers(context.Background())
-	require.NoError(t, err)
-	// pwd output includes a newline; strip it before comparing.
-	got := strings.TrimSpace(string(out))
-	// On macOS /tmp is a symlink to /private/tmp; resolve both sides.
-	assert.Equal(t, evalSymlinks(tmpDir), evalSymlinks(got))
-}
-
-// evalSymlinks is a helper that resolves symlinks for path comparison on macOS.
-func evalSymlinks(path string) string {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return path
-	}
-	return resolved
+	out, err := c.execSmithers(context.Background(), "-test.run=^TestWorkingDir_SetOnCmd$")
+	require.NoError(t, err, "%s", out)
 }
 
 // --- WithLogger tests ---

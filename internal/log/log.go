@@ -24,6 +24,13 @@ var (
 )
 
 func Setup(logFile string, debug bool, ws ...io.Writer) {
+	setup(logFile, debug, ws...)
+}
+
+// setup returns the owned file handle so short-lived callers can release it.
+// Additional writers remain owned by the caller.
+func setup(logFile string, debug bool, ws ...io.Writer) *lumberjack.Logger {
+	var logRotator *lumberjack.Logger
 	level := slog.LevelInfo
 	if debug {
 		level = slog.LevelDebug
@@ -36,7 +43,7 @@ func Setup(logFile string, debug bool, ws ...io.Writer) {
 
 	var handlers []slog.Handler
 	if logFile != "" {
-		logRotator := &lumberjack.Logger{
+		logRotator = &lumberjack.Logger{
 			Filename:   logFile,
 			MaxSize:    10,    // Max size in MB
 			MaxBackups: 0,     // Number of backups
@@ -63,6 +70,7 @@ func Setup(logFile string, debug bool, ws ...io.Writer) {
 
 	slog.SetDefault(slog.New(slog.NewMultiHandler(handlers...)))
 	initialized.Store(true)
+	return logRotator
 }
 
 func Initialized() bool {
