@@ -2,7 +2,6 @@ package e2e_test
 
 import (
 	"fmt"
-	"os/exec"
 	"testing"
 	"time"
 
@@ -569,10 +568,10 @@ func resizeTmuxPane(t *testing.T, tui *TUITestInstance, cols, rows int) {
 
 	// tmux resize-window is the most reliable way to resize a session.
 	// We resize the window which affects the single pane inside it.
-	cmd := exec.Command("tmux", "resize-window", "-t", tui.session, "-x", itoa(cols), "-y", itoa(rows))
+	cmd := tmuxCommand(tui.session, "resize-window", "-t", tui.session, "-x", itoa(cols), "-y", itoa(rows))
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Fall back to resize-pane if resize-window fails (older tmux).
-		cmd2 := exec.Command("tmux", "resize-pane", "-t", tui.session, "-x", itoa(cols), "-y", itoa(rows))
+		cmd2 := tmuxCommand(tui.session, "resize-pane", "-t", tui.session, "-x", itoa(cols), "-y", itoa(rows))
 		if output2, err2 := cmd2.CombinedOutput(); err2 != nil {
 			t.Logf("resize-window: %v\n%s", err, output)
 			t.Logf("resize-pane: %v\n%s", err2, output2)

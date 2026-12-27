@@ -93,6 +93,12 @@ func buildBinary(t *testing.T) string {
 	return binPath
 }
 
+// A private socket prevents teardown of the last session in one test
+// from racing the next test's new-session on the default server.
+func tmuxCommand(session string, args ...string) *exec.Cmd {
+	return exec.Command("tmux", append([]string{"-L", session, "-f", os.DevNull}, args...)...)
+}
+
 // NewTmuxSession creates a tmux session running the TUI binary.
 // The session, temp dirs, and process are cleaned up via t.Cleanup.
 func NewTmuxSession(t *testing.T, binary string, opts ...TmuxOpt) *TmuxSession {
@@ -100,7 +106,7 @@ func NewTmuxSession(t *testing.T, binary string, opts ...TmuxOpt) *TmuxSession {
 
 	sess := &TmuxSession{
 		t:          t,
-		sessionID:  fmt.Sprintf("e2e-%s-%d", t.Name(), time.Now().UnixNano()),
+		sessionID:  fmt.Sprintf("e2e-%d", time.Now().UnixNano()),
 		binaryPath: binary,
 		configDir:  t.TempDir(),
 		dataDir:    t.TempDir(),
@@ -118,12 +124,24 @@ func NewTmuxSession(t *testing.T, binary string, opts ...TmuxOpt) *TmuxSession {
 		WithSmithersConfig("")(sess)
 	}
 
-	// Create the tmux session with the TUI binary.
-	env := fmt.Sprintf(
-		"CRUSH_GLOBAL_CONFIG=%s CRUSH_GLOBAL_DATA=%s TERM=xterm-256color COLORTERM=truecolor LANG=en_US.UTF-8",
-		sess.configDir, sess.dataDir,
-	)
-	shellCmd := fmt.Sprintf("%s %s", env, sess.binaryPath)
+	// Use the same offline provider and isolated workspace as the chat tests.
+	// The scenario config (including any seeded DB) overrides the global defaults.
+	fixture := newConfiguredFixture(t)
+	scenario, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureConfig(t, fixture.workingDir, string(scenario))
+	fixture.dataDir = sess.dataDir
+	env := mergeEnv(nil, fixture.env())
+	env = mergeEnv(env, map[string]string{
+		"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
+	})
+	scriptPath := filepath.Join(t.TempDir(), "launch.sh")
+	script := buildLaunchScript(env, fixture.workingDir, []string{sess.binaryPath})
+	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	args := []string{
 		"new-session",
@@ -131,21 +149,21 @@ func NewTmuxSession(t *testing.T, binary string, opts ...TmuxOpt) *TmuxSession {
 		"-s", sess.sessionID, // session name
 		"-x", fmt.Sprintf("%d", sess.cols),
 		"-y", fmt.Sprintf("%d", sess.rows),
-		shellCmd,
+		scriptPath,
 	}
 
-	out, err := exec.Command("tmux", args...).CombinedOutput()
+	out, err := tmuxCommand(sess.sessionID, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("tmux new-session: %v\n%s", err, out)
 	}
 
 	// Set escape-time to 0 so bare Escape keys are forwarded immediately
 	// to BubbleTea v2 (which uses Kitty keyboard protocol).
-	_ = exec.Command("tmux", "set-option", "-t", sess.sessionID, "escape-time", "0").Run()
+	_ = tmuxCommand(sess.sessionID, "set-option", "-t", sess.sessionID, "escape-time", "0").Run()
 
 	t.Cleanup(func() {
 		// Kill the tmux session and all processes in it.
-		_ = exec.Command("tmux", "kill-session", "-t", sess.sessionID).Run()
+		_ = tmuxCommand(sess.sessionID, "kill-session", "-t", sess.sessionID).Run()
 	})
 
 	return sess
@@ -265,7 +283,7 @@ func saveSmithersConfig(t *testing.T, configDir string, cfg tmuxConfigFile) {
 func (s *TmuxSession) SendKeys(keys ...string) {
 	s.t.Helper()
 	args := append([]string{"send-keys", "-t", s.sessionID}, keys...)
-	out, err := exec.Command("tmux", args...).CombinedOutput()
+	out, err := tmuxCommand(s.sessionID, args...).CombinedOutput()
 	if err != nil {
 		s.t.Fatalf("tmux send-keys %v: %v\n%s", keys, err, out)
 	}
@@ -284,7 +302,7 @@ func (s *TmuxSession) SendKeys(keys ...string) {
 func (s *TmuxSession) SendText(text string) {
 	s.t.Helper()
 	args := []string{"send-keys", "-t", s.sessionID, "-l", text}
-	out, err := exec.Command("tmux", args...).CombinedOutput()
+	out, err := tmuxCommand(s.sessionID, args...).CombinedOutput()
 	if err != nil {
 		s.t.Fatalf("tmux send-keys -l: %v\n%s", err, out)
 	}
@@ -294,8 +312,7 @@ func (s *TmuxSession) SendText(text string) {
 // with ANSI escapes stripped.
 func (s *TmuxSession) CapturePane() string {
 	s.t.Helper()
-	out, err := exec.Command(
-		"tmux", "capture-pane",
+	out, err := tmuxCommand(s.sessionID, "capture-pane",
 		"-t", s.sessionID,
 		"-p", // print to stdout
 		"-e", // include escape sequences (we strip them)
@@ -387,27 +404,6 @@ func (s *TmuxSession) AssertNotVisible(text string) {
 // Snapshot returns a snapshot of the current pane for debugging.
 func (s *TmuxSession) Snapshot() string {
 	return s.CapturePane()
-}
-
-func openChatTargetPickerViaDashboard(t *testing.T, s *TmuxSession) {
-	t.Helper()
-	s.SendKeys("c")
-	s.WaitForAnyText([]string{
-		"Choose how you want to chat in this workspace.",
-		"SMITHERS › Start Chat",
-	}, 10*time.Second)
-}
-
-func openSmithersChatViaDashboard(t *testing.T, s *TmuxSession) {
-	t.Helper()
-	openChatTargetPickerViaDashboard(t, s)
-	s.SendKeys("Enter")
-	s.WaitForAnyText([]string{
-		"MCPs",
-		"Ready for instructions",
-		"Ready...",
-		"New Session",
-	}, 15*time.Second)
 }
 
 // stripANSI removes ANSI escape sequences from text.

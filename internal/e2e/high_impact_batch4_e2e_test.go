@@ -1,6 +1,8 @@
 package e2e_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -9,7 +11,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // 31. Chat Scroll with j/k When Main-Focused
-//     Verifies that after Tab-switching to main focus, j/k keys scroll
+//     Verifies that with the transcript focused, j/k keys scroll
 //     through chat messages rather than typing into the editor.
 // ---------------------------------------------------------------------------
 
@@ -30,33 +32,16 @@ func TestChatScrollNavigation_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
-
-		// Wait for messages to load.
 		require.NoError(t, tui.WaitForText("scroll message one", 15*time.Second))
 
-		// Tab to switch to main (messages) focus.
-		tui.SendKeys("\t")
-		time.Sleep(300 * time.Millisecond)
-
-		// Press 'k' (up) — should scroll chat, not type 'k' in editor.
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
 		tui.SendKeys("k")
-		time.Sleep(300 * time.Millisecond)
-
-		// Press 'j' (down) — should scroll down.
 		tui.SendKeys("j")
-
-		// The messages should still be visible (no crash, no 'j'/'k' in editor).
 		require.NoError(t, tui.WaitForText("scroll message", 5*time.Second))
-
-		// The editor should NOT contain 'j' or 'k' as text — verify by
-		// switching back to editor focus and checking.
-		tui.SendKeys("\t") // back to editor focus
-
-		// If j/k were incorrectly sent to editor, they'd appear as text.
-		// A clean editor means routing worked correctly.
-		require.NoError(t, tui.WaitForNoText("jk", 2*time.Second))
+		ensureEditorFocus(t, tui)
+		tui.SendText("editor probe")
+		require.NoError(t, tui.WaitForText("editor probe", 5*time.Second))
+		require.NoError(t, tui.WaitForNoText("kjeditor probe", 2*time.Second))
 	})
 }
 
@@ -82,13 +67,9 @@ func TestChatHomeEndNavigation_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText("first message at top", 15*time.Second))
 
-		// Tab to main focus.
-		tui.SendKeys("\t")
-		time.Sleep(300 * time.Millisecond)
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
 
 		// Press 'g' to jump to first message.
 		tui.SendKeys("g")
@@ -128,13 +109,9 @@ func TestChatExpandCollapse_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText("message to expand", 15*time.Second))
 
-		// Tab to main focus.
-		tui.SendKeys("\t")
-		time.Sleep(300 * time.Millisecond)
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
 
 		// Press space to toggle expand on selected item.
 		tui.SendKeys(" ")
@@ -248,7 +225,7 @@ func TestTicketsPaneFocus_TUI(t *testing.T) {
 // ---------------------------------------------------------------------------
 // 36. Tickets Create Ticket Full Flow
 //     Verifies that 'n' opens the new ticket prompt, typing a ticket ID and
-//     pressing Enter creates the ticket (or shows an error), and Escape
+//     pressing Enter creates the ticket, and Escape
 //     cancels creation.
 // ---------------------------------------------------------------------------
 
@@ -263,13 +240,11 @@ func TestTicketsCreateFullFlow_TUI(t *testing.T) {
 		waitForDashboard(t, tui)
 
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Work Items")
+		tui.SendText("work items")
+		require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
 		require.NoError(t, tui.WaitForText("Work Items", 5*time.Second))
 		tui.SendKeys("\r")
-
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"WORK ITEMS", "Local",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("No tickets found.", 10*time.Second))
 
 		// Press 'n' to open create ticket prompt.
 		tui.SendKeys("n")
@@ -277,7 +252,7 @@ func TestTicketsCreateFullFlow_TUI(t *testing.T) {
 
 		// Type a short ticket ID so the inline prompt echo is easy to assert.
 		tui.SendKeys("123")
-		require.NoError(t, tui.WaitForAnyText([]string{"123", "23"}, 5*time.Second))
+		require.NoError(t, tui.WaitForText("123", 5*time.Second))
 
 		// Escape to cancel without creating.
 		tui.SendKeys("\x1b")
@@ -291,19 +266,27 @@ func TestTicketsCreateFullFlow_TUI(t *testing.T) {
 
 	t.Run("CREATE_TICKET_TYPE_AND_SUBMIT", func(t *testing.T) {
 		fixture := newConfiguredFixture(t)
-		tui := launchFixtureTUI(t, fixture)
+		// The CLI writes to the same directory the view reads on refresh.
+		bin := t.TempDir()
+		cli := writeTextFixture(t, bin, "smithers", `#!/bin/sh
+set -eu
+[ "$1 $2" = "ticket create" ] || exit 1
+mkdir -p .smithers/tickets
+printf '# %s\n' "$3" > ".smithers/tickets/$3.md"
+printf '{"id":"%s"}\n' "$3"
+`)
+		require.NoError(t, os.Chmod(cli, 0o755))
+		tui := launchFixtureTUIWithOptions(t, fixture, tuiLaunchOptions{pathPrefixes: []string{bin}})
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
 
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Work Items")
+		tui.SendText("work items")
+		require.NoError(t, tui.WaitForNoText("Switch Model", 5*time.Second))
 		require.NoError(t, tui.WaitForText("Work Items", 5*time.Second))
 		tui.SendKeys("\r")
-
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"WORK ITEMS", "Local",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("No tickets found.", 10*time.Second))
 
 		// Press 'n' to create.
 		tui.SendKeys("n")
@@ -311,13 +294,12 @@ func TestTicketsCreateFullFlow_TUI(t *testing.T) {
 
 		// Type and submit.
 		tui.SendKeys("SUBMIT-456")
+
 		tui.SendKeys("\r")
 
-		// Either the ticket is created (appears in list) or an error is shown.
-		// Either way, the form should close and view should remain stable.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"WORK ITEMS", "SUBMIT-456", "Error",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForNoText("New ticket ID:", 10*time.Second))
+		require.NoError(t, tui.WaitForText("SUBMIT-456", 10*time.Second))
+		require.FileExists(t, filepath.Join(fixture.workingDir, ".smithers", "tickets", "SUBMIT-456.md"))
 
 		tui.SendKeys("\x1b")
 	})
@@ -487,9 +469,6 @@ func TestHeaderSessionTitle_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
-
 		// Wait for session messages to load.
 		require.NoError(t, tui.WaitForText("named session content", 15*time.Second))
 
@@ -507,9 +486,6 @@ func TestHeaderSessionTitle_TUI(t *testing.T) {
 		)
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
-
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 
 		// A continued session should load immediately.
 		require.NoError(t, tui.WaitForAnyText([]string{

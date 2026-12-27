@@ -6,7 +6,7 @@ import (
 )
 
 func runsViewVisible(capture string) bool {
-	return containsNormalized(capture, "SMITHERS › Runs")
+	return containsNormalized(capture, "CODEPLANE › Runs")
 }
 
 func waitForRunsView(t *testing.T, s *TmuxSession, timeout time.Duration) {
@@ -89,7 +89,7 @@ func openSnapshotsWithRetry(t *testing.T, s *TmuxSession) {
 		deadline := time.Now().Add(2 * time.Second)
 		for time.Now().Before(deadline) {
 			capture := s.CapturePane()
-			if containsNormalized(capture, "SMITHERS › Snapshots") ||
+			if containsNormalized(capture, "CODEPLANE › Snapshots") ||
 				containsNormalized(capture, "Workflow started") ||
 				containsNormalized(capture, "Review auth running") {
 				return
@@ -112,7 +112,7 @@ func TestRunsAndInspection(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
 
 		// Wait for the app to boot.
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		// Open runs view with Ctrl+R.
 		openRunsDashboardWithFallback(t, s)
@@ -125,7 +125,7 @@ func TestRunsAndInspection(t *testing.T) {
 	// ---------------------------------------------------------------
 	t.Run("RUNS_STATUS_SECTIONING", func(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		openRunsDashboardWithFallback(t, s)
 
@@ -139,7 +139,7 @@ func TestRunsAndInspection(t *testing.T) {
 	// ---------------------------------------------------------------
 	t.Run("RUNS_REALTIME_STATUS_UPDATES", func(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		openRunsDashboardWithFallback(t, s)
 
@@ -156,7 +156,7 @@ func TestRunsAndInspection(t *testing.T) {
 	// ---------------------------------------------------------------
 	t.Run("RUNS_INLINE_RUN_DETAILS", func(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		openRunsDashboardWithFallback(t, s)
 
@@ -169,7 +169,7 @@ func TestRunsAndInspection(t *testing.T) {
 	// ---------------------------------------------------------------
 	t.Run("RUNS_PROGRESS_VISUALIZATION", func(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		openRunsDashboardWithFallback(t, s)
 
@@ -190,7 +190,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_FILTER_BY_STATUS", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 
@@ -222,7 +222,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_FILTER_BY_WORKFLOW", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			waitForRunsReady(t, s, 10*time.Second)
@@ -239,7 +239,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_FILTER_BY_DATE_RANGE", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			waitForRunsReady(t, s, 10*time.Second)
@@ -270,7 +270,7 @@ func TestRunsAndInspection(t *testing.T) {
 	// ---------------------------------------------------------------
 	t.Run("RUNS_SEARCH", func(t *testing.T) {
 		s := NewTmuxSession(t, binary, WithSize(140, 45))
-		s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+		s.WaitForText("CODEPLANE", 15*time.Second)
 
 		openRunsDashboardWithFallback(t, s)
 		s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -309,7 +309,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_QUICK_APPROVE", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -329,7 +329,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_QUICK_DENY", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -349,7 +349,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_QUICK_CANCEL", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -369,7 +369,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_QUICK_HIJACK", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -389,7 +389,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_OPEN_LIVE_CHAT", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -415,7 +415,7 @@ func TestRunsAndInspection(t *testing.T) {
 				WithObservability(obsAddr),
 				WithSize(140, 45),
 			)
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 			waitForObservabilityReady(t, obsAddr, 20*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
@@ -475,7 +475,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_INSPECT_SUMMARY", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -495,7 +495,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_DAG_OVERVIEW", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -512,7 +512,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_NODE_INSPECTOR", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -536,7 +536,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_TASK_TAB_INPUT", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -552,7 +552,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_TASK_TAB_OUTPUT", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			s.WaitForAnyText([]string{"filter status", "No runs found", "toggle details"}, 10*time.Second)
@@ -567,7 +567,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_TASK_TAB_CONFIG", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			waitForRunsReady(t, s, 10*time.Second)
@@ -581,7 +581,7 @@ func TestRunsAndInspection(t *testing.T) {
 		// -------------------------------------------------------
 		t.Run("RUNS_TASK_TAB_CHAT_LOGS", func(t *testing.T) {
 			s := NewTmuxSession(t, binary, WithSize(140, 45))
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 
 			openRunsDashboardWithFallback(t, s)
 			waitForRunsReady(t, s, 10*time.Second)
@@ -601,7 +601,7 @@ func TestRunsAndInspection(t *testing.T) {
 				WithObservability(obsAddr),
 				WithSize(140, 45),
 			)
-			s.WaitForAnyText([]string{"SMITHERS", "CRUSH"}, 15*time.Second)
+			s.WaitForText("CODEPLANE", 15*time.Second)
 			waitForObservabilityReady(t, obsAddr, 20*time.Second)
 
 			openRunsDashboardWithFallback(t, s)

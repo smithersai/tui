@@ -436,33 +436,20 @@ func TestChatFocusToggle_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
-
-		// Wait for seeded messages to appear.
 		require.NoError(t, tui.WaitForText("first message", 15*time.Second))
 
 		ensureEditorFocus(t, tui)
 
-		// Editor is focused by default — typing goes to the editor.
+		// Typing after Backtab goes to the editor.
 		tui.SendText("typing in editor")
 		require.NoError(t, tui.WaitForText("typing in editor", 5*time.Second))
 
 		// Tab to switch focus to messages panel.
 		tui.SendKeys("\t")
-
-		// The help bar should now show "focus editor" since we're in main focus.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"focus editor", "tab focus editor", "editor",
-		}, 5*time.Second))
-
-		// Tab back to editor.
-		tui.SendKeys("\t")
-
-		// Should be back in editor focus — help bar says "focus chat".
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"focus chat", "tab focus chat", "chat",
-		}, 5*time.Second))
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
+		tui.SendText("\x1b[Z")
+		require.NoError(t, tui.WaitForText("focus chat", 5*time.Second))
+		require.NoError(t, tui.WaitForText("typing in editor", 5*time.Second))
 	})
 }
 

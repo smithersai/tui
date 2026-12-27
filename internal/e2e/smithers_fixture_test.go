@@ -140,3 +140,27 @@ func seedSmithersSnapshotsFixture(t *testing.T) string {
 
 	return dbPath
 }
+
+func emptyMemoryDB(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "memory.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`CREATE TABLE _smithers_memory_facts (
+        namespace TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value_json TEXT NOT NULL,
+        schema_sig TEXT NOT NULL DEFAULT '',
+        created_at_ms INTEGER NOT NULL DEFAULT 0,
+        updated_at_ms INTEGER NOT NULL DEFAULT 0,
+        ttl_ms INTEGER,
+        PRIMARY KEY (namespace, key)
+    )`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}

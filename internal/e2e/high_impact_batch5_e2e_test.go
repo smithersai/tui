@@ -389,24 +389,13 @@ func TestCtrlNFromMainFocus_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText("main focus content", 15*time.Second))
 
-		// Tab to main focus.
-		tui.SendKeys("\t")
-		time.Sleep(300 * time.Millisecond)
-
-		// Ctrl+N to create a new session from main focus.
-		tui.SendKeys("\x0e") // ctrl+n
-
-		// Should land on a fresh view.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"New Chat", "MCPs", "CRUSH",
-		}, 10*time.Second))
-
-		// Old message should be gone.
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
+		tui.SendKeys("\x0e")
 		require.NoError(t, tui.WaitForNoText("main focus content", 5*time.Second))
+		tui.SendText("new session draft")
+		require.NoError(t, tui.WaitForText("new session draft", 5*time.Second))
 	})
 }
 

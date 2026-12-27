@@ -25,13 +25,9 @@ func TestQuickApprovalsFromChat_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText("some message", 15*time.Second))
 
-		// Tab to main focus.
-		tui.SendKeys("\t")
-		time.Sleep(300 * time.Millisecond)
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
 
 		// Press 'a' — should navigate to approvals view.
 		tui.SendKeys("a")
@@ -129,18 +125,15 @@ func TestDashboardWorkflowsTabContent_TUI(t *testing.T) {
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
-
-		// Switch to Workflows tab.
-		tui.SendKeys("4")
-		time.Sleep(500 * time.Millisecond)
-
-		// Should show workflow-specific inline content.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Available Workflows", "No workflows found", "Loading",
-		}, 5*time.Second))
-
-		// Return to Overview.
-		tui.SendKeys("2")
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Recent Runs", 5*time.Second))
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Available Workflows", 5*time.Second))
+		require.NoError(t, tui.WaitForText("No workflows found", 5*time.Second))
+		tui.SendText("\x1b[Z")
+		require.NoError(t, tui.WaitForText("Recent Runs", 5*time.Second))
+		require.NoError(t, tui.WaitForText("Enter to open the full Run Dashboard", 5*time.Second))
+		tui.SendText("\x1b[Z")
 		require.NoError(t, tui.WaitForText("At a Glance", 5*time.Second))
 	})
 }
@@ -274,28 +267,24 @@ func TestMemoryDetailMode_TUI(t *testing.T) {
 
 	t.Run("ENTER_ON_EMPTY_LIST_IS_NOOP", func(t *testing.T) {
 		fixture := newConfiguredFixture(t)
+		writeSmithersConfig(t, fixture.workingDir, "", emptyMemoryDB(t))
 		tui := launchFixtureTUI(t, fixture)
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
 
 		openCommandsPalette(t, tui)
-		tui.SendKeys("Memory Browser")
+		tui.SendText("Memory Browser")
 		require.NoError(t, tui.WaitForText("Memory Browser", 5*time.Second))
 		tui.SendKeys("\r")
 
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Memory", "Loading memory facts", "No memory facts found", "Error",
-		}, 10*time.Second))
-
-		// Press Enter — should be no-op with no facts.
+		// A palette match is not the Memory view. Wait for its empty list.
+		require.NoError(t, tui.WaitForText("CODEPLANE › Memory", 10*time.Second))
+		require.NoError(t, tui.WaitForText("No memory facts found.", 5*time.Second))
 		tui.SendKeys("\r")
-		time.Sleep(300 * time.Millisecond)
-
-		// Should still be in list mode, no crash.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Memory", "No memory facts found", "Error",
-		}, 5*time.Second))
+		require.Never(t, func() bool {
+			return !tui.matchesText("No memory facts found.") || tui.matchesText("Memory › Detail")
+		}, 500*time.Millisecond, pollInterval)
 
 		tui.SendKeys("\x1b")
 	})

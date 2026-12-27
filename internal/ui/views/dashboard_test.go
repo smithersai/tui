@@ -372,3 +372,14 @@ func TestDashboardView_DataLoadingStates(t *testing.T) {
 		assert.NotNil(t, dv)
 	})
 }
+
+func TestDashboardEnterOpensSection(t *testing.T) {
+	t.Parallel()
+	dashboard := NewDashboardView(smithers.NewClient(), true)
+	for _, view := range []string{"runs", "workflows"} {
+		dashboard.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+		_, cmd := dashboard.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		require.NotNil(t, cmd)
+		require.Equal(t, DashboardNavigateMsg{View: view}, cmd())
+	}
+}

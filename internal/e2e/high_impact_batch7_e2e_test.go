@@ -168,13 +168,13 @@ func TestLargePasteAttachment_TUI(t *testing.T) {
 
 		// Send bracketed paste: \033[200~ ... \033[201~
 		// First, set the tmux buffer then paste it using bracketed paste mode.
-		setBufferCmd := exec.Command("tmux", "set-buffer", "-b", "paste-test", pasteContent)
+		setBufferCmd := tmuxCommand(tui.session, "set-buffer", "-b", "paste-test", pasteContent)
 		if out, err := setBufferCmd.CombinedOutput(); err != nil {
 			t.Skipf("tmux set-buffer failed (tmux version may not support -b): %v\n%s", err, out)
 		}
 
 		// Use tmux paste-buffer with -p for bracketed paste.
-		pasteCmd := exec.Command("tmux", "paste-buffer", "-t", tui.session, "-b", "paste-test", "-p")
+		pasteCmd := tmuxCommand(tui.session, "paste-buffer", "-t", tui.session, "-b", "paste-test", "-p")
 		if out, err := pasteCmd.CombinedOutput(); err != nil {
 			// Fall back: send raw text (won't trigger paste detection, but tests stability).
 			t.Logf("tmux paste-buffer -p failed: %v\n%s", err, out)

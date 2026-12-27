@@ -87,7 +87,7 @@ func launchTUIWithOptions(t *testing.T, opts tuiLaunchOptions) *TUITestInstance 
 	require.NoError(t, os.WriteFile(scriptPath, []byte(script), 0o755))
 
 	session := fmt.Sprintf("crush-e2e-%d", time.Now().UnixNano())
-	cmd := exec.Command("tmux", "new-session", "-d", "-s", session, "-x", "120", "-y", "40", scriptPath)
+	cmd := tmuxCommand(session, "new-session", "-d", "-s", session, "-x", "120", "-y", "40", scriptPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("launch tmux session: %v\n%s", err, output)
 	}
@@ -278,11 +278,11 @@ func (t *TUITestInstance) SendKeys(keys string) {
 		var cmd *exec.Cmd
 		switch b {
 		case '\x1b':
-			cmd = exec.Command("tmux", "send-keys", "-t", t.session, "Escape")
+			cmd = tmuxCommand(t.session, "send-keys", "-t", t.session, "Escape")
 		case '\r', '\n':
-			cmd = exec.Command("tmux", "send-keys", "-t", t.session, "Enter")
+			cmd = tmuxCommand(t.session, "send-keys", "-t", t.session, "Enter")
 		default:
-			cmd = exec.Command("tmux", "send-keys", "-t", t.session, "-H", fmt.Sprintf("%02x", b))
+			cmd = tmuxCommand(t.session, "send-keys", "-t", t.session, "-H", fmt.Sprintf("%02x", b))
 		}
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.t.Fatalf("send key %q: %v\n%s", b, err, output)
@@ -293,7 +293,7 @@ func (t *TUITestInstance) SendKeys(keys string) {
 func (t *TUITestInstance) SendText(text string) {
 	t.t.Helper()
 
-	cmd := exec.Command("tmux", "send-keys", "-t", t.session, "-l", text)
+	cmd := tmuxCommand(t.session, "send-keys", "-t", t.session, "-l", text)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.t.Fatalf("send text %q: %v\n%s", text, err, output)
 	}
@@ -302,7 +302,7 @@ func (t *TUITestInstance) SendText(text string) {
 func (t *TUITestInstance) Snapshot() string {
 	t.t.Helper()
 
-	out, err := exec.Command("tmux", "capture-pane", "-t", t.session, "-p").CombinedOutput()
+	out, err := tmuxCommand(t.session, "capture-pane", "-t", t.session, "-p").CombinedOutput()
 	if err != nil {
 		t.t.Fatalf("capture pane: %v\n%s", err, out)
 	}
@@ -311,7 +311,7 @@ func (t *TUITestInstance) Snapshot() string {
 
 func (t *TUITestInstance) Terminate() {
 	t.t.Helper()
-	_ = exec.Command("tmux", "kill-session", "-t", t.session).Run()
+	_ = tmuxCommand(t.session, "kill-session", "-t", t.session).Run()
 }
 
 func openCommandsPalette(t *testing.T, tui *TUITestInstance) {
@@ -350,8 +350,9 @@ func ensureEditorFocus(t *testing.T, tui *TUITestInstance) {
 	t.Helper()
 
 	if strings.Contains(tui.bufferText(), "focus editor") {
-		tui.SendKeys("\t")
-		time.Sleep(150 * time.Millisecond)
+		// Forward Tab visits the navigation sidebar after the transcript.
+		tui.SendText("\x1b[Z")
+		require.NoError(t, tui.WaitForText("focus chat", 5*time.Second))
 	}
 }
 

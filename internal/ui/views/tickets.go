@@ -497,3 +497,6 @@ func (v *TicketsView) ShortHelp() []key.Binding {
 		key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 	}
 }
+
+// EditingTicketID reports when number keys belong to the inline prompt.
+func (v *TicketsView) EditingTicketID() bool { return v.createPrompt.active }

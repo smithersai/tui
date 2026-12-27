@@ -68,26 +68,12 @@ func TestDashboardEnterFromRunsTab_TUI(t *testing.T) {
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
-
-		// Switch to Runs tab.
-		tui.SendKeys("3")
-		time.Sleep(300 * time.Millisecond)
-
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Recent Runs", "No runs yet",
-		}, 5*time.Second))
-
-		// Enter should open the full Run Dashboard view.
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Recent Runs", 5*time.Second))
 		tui.SendKeys("\r")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Runs [All]", "Runs", "Loading runs", "No runs found",
-		}, 10*time.Second))
-
-		// Escape back to dashboard.
+		require.NoError(t, tui.WaitForText("CODEPLANE › Runs", 10*time.Second))
 		tui.SendKeys("\x1b")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Recent Runs", "No runs yet",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("Recent Runs", 10*time.Second))
 	})
 }
 
@@ -106,25 +92,14 @@ func TestDashboardEnterFromWorkflowsTab_TUI(t *testing.T) {
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
-
-		// Switch to Workflows tab.
-		tui.SendKeys("4")
-		time.Sleep(300 * time.Millisecond)
-
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Available Workflows", "No workflows found",
-		}, 5*time.Second))
-
-		// Enter should open the full Workflows view.
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Recent Runs", 5*time.Second))
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Available Workflows", 5*time.Second))
 		tui.SendKeys("\r")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Workflows", "Loading workflows", "No workflows found", "Error",
-		}, 10*time.Second))
-
+		require.NoError(t, tui.WaitForText("CODEPLANE › Workflows", 10*time.Second))
 		tui.SendKeys("\x1b")
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Available Workflows", "No workflows found",
-		}, 10*time.Second))
+		require.NoError(t, tui.WaitForText("Available Workflows", 10*time.Second))
 	})
 }
 
@@ -375,23 +350,10 @@ func TestDashboardRunsTabContent_TUI(t *testing.T) {
 		defer tui.Terminate()
 
 		waitForDashboard(t, tui)
-
-		// Switch to Runs tab.
-		tui.SendKeys("2")
-		time.Sleep(500 * time.Millisecond)
-
-		// Should show runs-specific inline content.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Recent Runs", "No runs yet", "Loading",
-		}, 5*time.Second))
-
-		// Should also show the hint to open full dashboard.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"Enter", "Run Dashboard", "Loading",
-		}, 5*time.Second))
-
-		// Go back to Overview.
-		tui.SendKeys("1")
+		tui.SendKeys("\t")
+		require.NoError(t, tui.WaitForText("Recent Runs", 5*time.Second))
+		require.NoError(t, tui.WaitForText("Enter to open the full Run Dashboard", 5*time.Second))
+		tui.SendText("\x1b[Z")
 		require.NoError(t, tui.WaitForText("At a Glance", 5*time.Second))
 	})
 }

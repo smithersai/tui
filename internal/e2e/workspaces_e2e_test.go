@@ -302,7 +302,7 @@ func TestWorkspacesLifecycleE2E(t *testing.T) {
 	skipUnlessCrushTUIE2E(t)
 
 	fakeDir, env := writeFakeJJHub(t)
-	tui := launchTUIWithOptions(t, tuiLaunchOptions{
+	tui := launchFixtureTUIWithOptions(t, newConfiguredFixture(t), tuiLaunchOptions{
 		env:          env,
 		pathPrefixes: []string{fakeDir},
 	})

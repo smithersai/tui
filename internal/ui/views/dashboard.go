@@ -317,7 +317,12 @@ func (d *DashboardView) Update(msg tea.Msg) (View, tea.Cmd) {
 			}
 
 		case key.Matches(msg, key.NewBinding(key.WithKeys("enter"))):
-			if d.tabs[d.activeTab] == DashTabOverview {
+			switch d.tabs[d.activeTab] {
+			case DashTabRuns:
+				return d, func() tea.Msg { return DashboardNavigateMsg{View: "runs"} }
+			case DashTabWorkflows:
+				return d, func() tea.Msg { return DashboardNavigateMsg{View: "workflows"} }
+			case DashTabOverview:
 				item := d.menuItems[d.menuCursor]
 				if item.action != nil {
 					if res := item.action(); res != nil {

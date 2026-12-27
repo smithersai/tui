@@ -2356,7 +2356,13 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 	// Plain 1-9 stays disabled while typing in the editor, but alt+1-9 works
 	// from any focus state so chat is never trapped.
 	if m.state != uiOnboarding && m.state != uiInitialize {
-		if idx, ok := navTabIndexForKey(msg, m.focus != uiFocusEditor); ok {
+		allowDigits := m.focus != uiFocusEditor
+		if m.state == uiSmithersView && m.viewRouter != nil {
+			if tickets, ok := m.viewRouter.Current().(*views.TicketsView); ok && tickets.EditingTicketID() {
+				allowDigits = false
+			}
+		}
+		if idx, ok := navTabIndexForKey(msg, allowDigits); ok {
 			if cmd := m.navigateToNavTab(idx, m.focus == uiFocusNav); cmd != nil {
 				cmds = append(cmds, cmd)
 			}

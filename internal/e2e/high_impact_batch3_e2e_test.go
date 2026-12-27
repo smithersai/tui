@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -25,20 +26,15 @@ func TestPromptHistoryNavigation_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
-
 		// Wait for the session to load.
 		require.NoError(t, tui.WaitForText("first prompt", 15*time.Second))
 
-		// Press Up arrow to navigate to the most recent prompt in history.
-		// The editor starts empty; up should load "third prompt".
-		tui.SendKeys("\x1b[A") // up arrow escape sequence
-
-		// The editor should now contain the last sent message.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"third prompt", "second prompt", "first prompt",
-		}, 5*time.Second))
+		ensureEditorFocus(t, tui)
+		tui.SendText("\x1b[A")
+		// The transcript already contains one copy; the editor must show a second.
+		require.Eventually(t, func() bool {
+			return strings.Count(tui.bufferText(), "third prompt") == 2
+		}, 5*time.Second, pollInterval)
 	})
 
 	t.Run("DOWN_ARROW_NAVIGATES_FORWARD", func(t *testing.T) {
@@ -50,25 +46,18 @@ func TestPromptHistoryNavigation_TUI(t *testing.T) {
 		tui := launchFixtureTUI(t, fixture, "--continue")
 		defer tui.Terminate()
 
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 		require.NoError(t, tui.WaitForText("alpha msg", 15*time.Second))
 
-		// Up to go back in history.
-		tui.SendKeys("\x1b[A") // up
-		time.Sleep(500 * time.Millisecond)
-
-		// Up again.
-		tui.SendKeys("\x1b[A") // up
-		time.Sleep(500 * time.Millisecond)
-
-		// Down to go forward in history.
-		tui.SendKeys("\x1b[B") // down
-
-		// Should not crash; editor should contain a history entry or be back to draft.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"alpha msg", "beta msg", "SMITHERS", fixtureLargeModelName,
-		}, 5*time.Second))
+		ensureEditorFocus(t, tui)
+		tui.SendText("\x1b[A\x1b[A")
+		require.Eventually(t, func() bool {
+			return strings.Count(tui.bufferText(), "alpha msg") == 2
+		}, 5*time.Second, pollInterval)
+		// First Down moves the cursor to the end; the next recalls the newer entry.
+		tui.SendText("\x1b[B\x1b[B")
+		require.Eventually(t, func() bool {
+			return strings.Count(tui.bufferText(), "beta msg") == 2
+		}, 5*time.Second, pollInterval)
 	})
 }
 
@@ -119,9 +108,6 @@ func TestSessionFlag_TUI(t *testing.T) {
 		targetID := sessions[0].ID
 		tui := launchFixtureTUI(t, fixture, "--session", targetID)
 		defer tui.Terminate()
-
-		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
 
 		// Should show the target session's messages.
 		require.NoError(t, tui.WaitForText("target session content", 15*time.Second))

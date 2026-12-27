@@ -259,11 +259,11 @@ func TestTicketsView_NKeyOpensCreatePrompt(t *testing.T) {
 	v.SetSize(80, 40)
 	updated, _ := v.Update(ticketsLoadedMsg{tickets: sampleTickets(2)})
 	v = updated.(*TicketsView)
-	assert.False(t, v.createPrompt.active)
+	assert.False(t, v.EditingTicketID())
 
 	updated, _ = v.Update(tea.KeyPressMsg{Code: 'n'})
 	tv := updated.(*TicketsView)
-	assert.True(t, tv.createPrompt.active)
+	assert.True(t, tv.EditingTicketID())
 
 	out := tv.View()
 	assert.Contains(t, out, "New ticket ID:")
@@ -505,4 +505,3 @@ func TestMetadataLine(t *testing.T) {
 		})
 	}
 }
-

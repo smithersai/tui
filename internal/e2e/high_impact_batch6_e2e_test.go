@@ -239,22 +239,13 @@ func TestAutoCompactMode_TUI(t *testing.T) {
 		resizeTmuxPane(t, tui, 90, 30)
 
 		waitForDashboard(t, tui)
-		openStartChatFromDashboard(t, tui)
+		tui.SendKeys("c")
+		require.NoError(t, tui.WaitForText(fixtureLargeModelName, 10*time.Second))
+		require.NoError(t, tui.WaitForNoText("MCPs", 5*time.Second))
 
-		// In compact mode at 90 cols, the sidebar should NOT be visible.
-		// The chat area should take the full width.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"SMITHERS", fixtureLargeModelName, "Ready?", "MCPs",
-		}, 10*time.Second))
-
-		// Widen the terminal above the breakpoint.
 		resizeTmuxPane(t, tui, 150, 40)
-		time.Sleep(500 * time.Millisecond)
-
-		// App should still be rendering correctly.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"SMITHERS", fixtureLargeModelName, "Ready?", "MCPs",
-		}, 5*time.Second))
+		require.NoError(t, tui.WaitForText("MCPs", 5*time.Second))
+		require.NoError(t, tui.WaitForText(fixtureLargeModelName, 5*time.Second))
 	})
 }
 
@@ -355,20 +346,12 @@ func TestAttachmentDeleteAll_TUI(t *testing.T) {
 		require.NoError(t, tui.WaitForText("del1.png", 5*time.Second))
 		require.NoError(t, tui.WaitForText("del2.png", 5*time.Second))
 
-		// Enter delete mode with Ctrl+Shift+R, then 'r' to delete all.
-		// Ctrl+Shift+R is sent as the hex sequence for the key.
-		tui.SendKeys("\x12") // ctrl+r — note: in some terminals Ctrl+Shift+R is same as Ctrl+R
-		time.Sleep(300 * time.Millisecond)
-
-		// If delete mode activated, press 'r' for delete all.
-		// If not (Ctrl+Shift+R not distinguishable), try the alternative: escape and clear manually.
+		// Send Ctrl+Shift+R as CSI u. Plain Ctrl+R opens Runs.
+		tui.SendText("\x1b[114;6u")
 		tui.SendKeys("r")
-		time.Sleep(500 * time.Millisecond)
-
-		// Attachments should be removed (or view should still be stable).
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"SMITHERS", fixtureLargeModelName, "Ready?", "MCPs",
-		}, 5*time.Second))
+		require.NoError(t, tui.WaitForNoText("del1.png", 5*time.Second))
+		require.NoError(t, tui.WaitForNoText("del2.png", 5*time.Second))
+		require.NoError(t, tui.WaitForText(fixtureLargeModelName, 5*time.Second))
 	})
 }
 
