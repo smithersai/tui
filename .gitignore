@@ -63,3 +63,4 @@ jjhub-tui
 smithers.db*
 .smithers/tickets/
 .claude/scheduled_tasks.lock
+/.claude/worktrees/
