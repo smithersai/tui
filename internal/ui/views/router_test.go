@@ -96,7 +96,7 @@ func TestRouterPop(t *testing.T) {
 	// Pop should return nil with 1 view (root protection).
 	cmd := router.Pop()
 	if cmd != nil {
-		// Allowed to be nil for root view
+		t.Error("popping the root should return no command")
 	}
 	// But stack should still be depth >= 1 after this (root is kept or stack was 1 already).
 	// Pop returns nil when len <= 1 and does not shrink stack below 1.
@@ -226,7 +226,7 @@ func TestRouterEmptyStack(t *testing.T) {
 	}
 
 	if cmd := router.Pop(); cmd != nil {
-		// Pop on empty returns nil (no-op).
+		t.Error("popping an empty router should return no command")
 	}
 
 	_ = router.PopToRoot()

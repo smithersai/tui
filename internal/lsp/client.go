@@ -225,7 +225,7 @@ func (c *Client) registerHandlers() {
 // Restart closes the current LSP client and creates a new one with the same configuration.
 func (c *Client) Restart() error {
 	ctx := observability.WithLSP(c.ctx, c.name)
-	ctx, span := observability.StartSpan(ctx, "lsp.restart")
+	_, span := observability.StartSpan(ctx, "lsp.restart")
 	span.SetAttributes(attribute.String("lsp.name", c.name))
 	start := time.Now()
 	var errResult error

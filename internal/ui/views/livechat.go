@@ -402,7 +402,7 @@ func (v *LiveChatView) Update(msg tea.Msg) (View, tea.Cmd) {
 			v.hijackErr = fmt.Errorf("cannot hijack: %s binary not found (%s). Install it or check PATH", s.AgentEngine, s.AgentBinary)
 			return v, nil
 		}
-		cmd := exec.Command(s.AgentBinary, s.ResumeArgs()...) //nolint:gosec
+		cmd := exec.CommandContext(context.Background(), s.AgentBinary, s.ResumeArgs()...) //nolint:gosec
 		if s.CWD != "" {
 			cmd.Dir = s.CWD
 		}

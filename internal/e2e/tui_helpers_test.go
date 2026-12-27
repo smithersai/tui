@@ -132,7 +132,7 @@ func buildSharedTUIBinary(t *testing.T) string {
 		}
 
 		builtTUIBinaryPath = filepath.Join(buildDir, "crush-tui")
-		cmd := exec.Command("go", "build", "-o", builtTUIBinaryPath, "./main.go")
+		cmd := exec.CommandContext(t.Context(), "go", "build", "-o", builtTUIBinaryPath, "./main.go")
 		cmd.Dir = e2eRepoRoot(t)
 		output, err := cmd.CombinedOutput()
 		if err != nil {

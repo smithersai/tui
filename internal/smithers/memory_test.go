@@ -19,7 +19,7 @@ func TestListAllMemoryFacts_SQLite(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	_, err = db.Exec(`CREATE TABLE _smithers_memory_facts (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_memory_facts (
 		namespace     TEXT    NOT NULL,
 		key           TEXT    NOT NULL,
 		value_json    TEXT    NOT NULL,
@@ -31,7 +31,7 @@ func TestListAllMemoryFacts_SQLite(t *testing.T) {
 	)`)
 	require.NoError(t, err)
 
-	_, err = db.Exec(`INSERT INTO _smithers_memory_facts
+	_, err = db.ExecContext(t.Context(), `INSERT INTO _smithers_memory_facts
 		(namespace, key, value_json, schema_sig, created_at_ms, updated_at_ms)
 		VALUES
 		('global',          'test-key-1', '{"x":1}', '', 1000, 2000),
@@ -60,7 +60,7 @@ func TestListAllMemoryFacts_SQLite_Empty(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	_, err = db.Exec(`CREATE TABLE _smithers_memory_facts (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_memory_facts (
 		namespace     TEXT    NOT NULL,
 		key           TEXT    NOT NULL,
 		value_json    TEXT    NOT NULL,

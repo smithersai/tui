@@ -1,6 +1,7 @@
 package jjhub
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -45,7 +46,7 @@ func attachWorkspaceCommand(workspace Workspace, lookPathFn func(string) (string
 		return nil, err
 	}
 
-	cmd := exec.Command( //nolint:gosec
+	cmd := exec.CommandContext(context.Background(), //nolint:gosec
 		"ssh",
 		"-tt",
 		host,

@@ -11,6 +11,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net"
@@ -32,7 +33,7 @@ func startPprof(addr string) *http.Server {
 		return nil
 	}
 
-	listener, err := net.Listen("tcp", addr)
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
 	if err != nil {
 		slog.Error("Failed to listen for pprof", "error", err)
 		return nil

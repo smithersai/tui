@@ -28,7 +28,7 @@ func TestSessionCLIShow_TUI(t *testing.T) {
 		binary := buildSharedTUIBinary(t)
 		targetID := sessions[0].ID
 
-		cmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "show", targetID, "--json")
+		cmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "show", targetID, "--json")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,
@@ -81,14 +81,14 @@ func TestSessionCLIDelete_TUI(t *testing.T) {
 		)
 
 		// Delete the session.
-		deleteCmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "delete", deleteID, "--json")
+		deleteCmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "delete", deleteID, "--json")
 		deleteCmd.Env = env
 		deleteCmd.Dir = fixture.workingDir
 		deleteOutput, err := deleteCmd.CombinedOutput()
 		require.NoError(t, err, "session delete failed: %s", string(deleteOutput))
 
 		// List sessions — deleted session should be gone.
-		listCmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "list", "--json")
+		listCmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "list", "--json")
 		listCmd.Env = env
 		listCmd.Dir = fixture.workingDir
 		listOutput, err := listCmd.Output()
@@ -129,14 +129,14 @@ func TestSessionCLIRename_TUI(t *testing.T) {
 		)
 
 		// Rename the session.
-		renameCmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "rename", sessionID, "Renamed Title", "--json")
+		renameCmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "rename", sessionID, "Renamed Title", "--json")
 		renameCmd.Env = env
 		renameCmd.Dir = fixture.workingDir
 		renameOutput, err := renameCmd.CombinedOutput()
 		require.NoError(t, err, "session rename failed: %s", string(renameOutput))
 
 		// Verify via session show.
-		showCmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "show", sessionID, "--json")
+		showCmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "show", sessionID, "--json")
 		showCmd.Env = env
 		showCmd.Dir = fixture.workingDir
 		showOutput, err := showCmd.Output()
@@ -162,7 +162,7 @@ func TestModelsCLI_TUI(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "models")
+		cmd := exec.CommandContext(t.Context(), binary, "models")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,
@@ -195,7 +195,7 @@ func TestSchemaCLI_TUI(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "schema")
+		cmd := exec.CommandContext(t.Context(), binary, "schema")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,

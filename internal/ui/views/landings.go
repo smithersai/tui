@@ -543,7 +543,7 @@ func (v *LandingsView) submitPrompt() tea.Cmd {
 	case landingPromptCreateTitle:
 		title := strings.TrimSpace(v.prompt.input.Value())
 		if title == "" {
-			v.prompt.err = errors.New("Title must not be empty")
+			v.prompt.err = errors.New("title must not be empty")
 			return nil
 		}
 		v.prompt.kind = landingPromptCreateBody

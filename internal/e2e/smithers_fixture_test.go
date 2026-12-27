@@ -55,13 +55,13 @@ func seedSmithersSnapshotsFixture(t *testing.T) string {
 		)`,
 	}
 	for _, stmt := range stmts {
-		if _, err := db.Exec(stmt); err != nil {
+		if _, err := db.ExecContext(t.Context(), stmt); err != nil {
 			t.Fatalf("create smithers fixture schema: %v", err)
 		}
 	}
 
 	now := time.Now().UTC()
-	if _, err := db.Exec(
+	if _, err := db.ExecContext(t.Context(),
 		`INSERT INTO _smithers_runs
 			(run_id, workflow_name, workflow_path, status, started_at_ms, finished_at_ms, error_json)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -88,7 +88,7 @@ func seedSmithersSnapshotsFixture(t *testing.T) string {
 		{nodeID: "review-auth", label: "Review auth", iteration: 1, state: "running", attempt: 1, updated: now.Add(-30 * time.Second).UnixMilli()},
 	}
 	for _, node := range nodeInserts {
-		if _, err := db.Exec(
+		if _, err := db.ExecContext(t.Context(),
 			`INSERT INTO _smithers_nodes
 				(run_id, node_id, label, iteration, state, last_attempt, updated_at_ms)
 			VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -118,7 +118,7 @@ func seedSmithersSnapshotsFixture(t *testing.T) string {
 		{id: "snap-3", no: 3, nodeID: "review-auth", label: "Review auth running", createdAt: now.Add(-30 * time.Second), stateJSON: `{"step":"review"}`, sizeBytes: 384},
 	}
 	for _, snap := range snapshotInserts {
-		if _, err := db.Exec(
+		if _, err := db.ExecContext(t.Context(),
 			`INSERT INTO _smithers_snapshots
 				(id, run_id, snapshot_no, node_id, iteration, attempt, label, created_at, state_json, size_bytes, parent_id)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -149,7 +149,7 @@ func emptyMemoryDB(t *testing.T) string {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE _smithers_memory_facts (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_memory_facts (
         namespace TEXT NOT NULL,
         key TEXT NOT NULL,
         value_json TEXT NOT NULL,

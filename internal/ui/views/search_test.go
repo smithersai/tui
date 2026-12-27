@@ -107,7 +107,7 @@ func TestSearchView_EmptyQueryRecordsError(t *testing.T) {
 	updated, _ := v.Update(msg)
 	sv := updated.(*SearchView)
 
-	require.EqualError(t, sv.err, "Search query must not be empty")
+	require.EqualError(t, sv.err, "search query must not be empty")
 
 	attrs := requireSearchSpanAttrs(t, "query", "error")
 	require.Equal(t, "repos", attrs["codeplane.search.tab"])

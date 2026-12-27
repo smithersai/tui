@@ -16,6 +16,7 @@
 package handoff
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -165,7 +166,7 @@ func HandoffWithCallback(opts Options, callback tea.ExecCallback) tea.Cmd {
 // envOverrides are KEY=VALUE strings that override matching keys from
 // os.Environ(); new keys are appended.
 func buildCmd(resolvedPath string, args []string, cwd string, envOverrides []string) (*exec.Cmd, error) {
-	cmd := exec.Command(resolvedPath, args...) //nolint:gosec // path validated by LookPath
+	cmd := exec.CommandContext(context.Background(), resolvedPath, args...) //nolint:gosec // path validated by LookPath
 
 	// Working directory.
 	if cwd != "" {

@@ -372,7 +372,7 @@ func TestIssuesView_EmptyTitleValidation(t *testing.T) {
 		assert.True(t, iv.prompt.active)
 		assert.Equal(t, issuePromptCreateTitle, iv.prompt.kind)
 		require.NotNil(t, iv.prompt.err)
-		assert.Contains(t, iv.prompt.err.Error(), "Title must not be empty")
+		assert.Contains(t, iv.prompt.err.Error(), "title must not be empty")
 	})
 
 	t.Run("whitespace-only title also rejected", func(t *testing.T) {
@@ -392,7 +392,7 @@ func TestIssuesView_EmptyTitleValidation(t *testing.T) {
 		assert.Nil(t, cmd)
 		assert.Equal(t, issuePromptCreateTitle, iv.prompt.kind)
 		require.NotNil(t, iv.prompt.err)
-		assert.Contains(t, iv.prompt.err.Error(), "Title must not be empty")
+		assert.Contains(t, iv.prompt.err.Error(), "title must not be empty")
 	})
 
 	t.Run("valid title advances to body prompt", func(t *testing.T) {

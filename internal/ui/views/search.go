@@ -152,7 +152,7 @@ func (v *SearchView) searchCmd() tea.Cmd {
 	tab := v.tab
 	queryLength := len([]rune(query))
 	if query == "" {
-		err := errors.New("Search query must not be empty")
+		err := errors.New("search query must not be empty")
 		observability.RecordUIAction("search", "query", 0, err,
 			attribute.String("codeplane.search.tab", tab.String()),
 			attribute.Int("codeplane.search.query_length", queryLength),

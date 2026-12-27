@@ -156,7 +156,7 @@ func TestSessionCLIList_TUI(t *testing.T) {
 		binary := buildSharedTUIBinary(t)
 
 		// Run `session list --json` non-interactively.
-		cmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "list", "--json")
+		cmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "list", "--json")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,
@@ -199,7 +199,7 @@ func TestSessionCLILast_TUI(t *testing.T) {
 
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "--data-dir", fixture.workspaceDataDir(), "session", "last", "--json")
+		cmd := exec.CommandContext(t.Context(), binary, "--data-dir", fixture.workspaceDataDir(), "session", "last", "--json")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,

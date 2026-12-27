@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -83,7 +84,7 @@ func buildBinary(t *testing.T) string {
 	}
 	binDir := t.TempDir()
 	binPath := filepath.Join(binDir, "crush-e2e")
-	cmd := exec.Command("go", "build", "-o", binPath, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", binPath, ".")
 	cmd.Dir = repoRoot
 	cmd.Env = os.Environ()
 	out, err := cmd.CombinedOutput()
@@ -96,7 +97,7 @@ func buildBinary(t *testing.T) string {
 // A private socket prevents teardown of the last session in one test
 // from racing the next test's new-session on the default server.
 func tmuxCommand(session string, args ...string) *exec.Cmd {
-	return exec.Command("tmux", append([]string{"-L", session, "-f", os.DevNull}, args...)...)
+	return exec.CommandContext(context.Background(), "tmux", append([]string{"-L", session, "-f", os.DevNull}, args...)...)
 }
 
 // NewTmuxSession creates a tmux session running the TUI binary.
@@ -445,7 +446,7 @@ type debugTraceSpan struct {
 func reserveObservabilityAddr(t *testing.T) string {
 	t.Helper()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("reserve observability addr: %v", err)
 	}
@@ -535,7 +536,11 @@ func waitForHTTP(t *testing.T, url string, timeout time.Duration, predicate func
 	client := &http.Client{Timeout: 2 * time.Second}
 	var lastErr error
 	for time.Now().Before(deadline) {
-		resp, err := client.Get(url)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = err
 			time.Sleep(100 * time.Millisecond)

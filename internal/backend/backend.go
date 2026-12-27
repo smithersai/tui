@@ -200,7 +200,7 @@ func (b *Backend) DeleteWorkspace(ctx context.Context, id string) {
 		ctx = b.ctx
 	}
 	ctx = observability.WithWorkspaceID(ctx, id)
-	ctx, span := observability.StartSpan(ctx, "backend.delete_workspace")
+	_, span := observability.StartSpan(ctx, "backend.delete_workspace")
 	start := time.Now()
 	result := "ok"
 	defer func() {

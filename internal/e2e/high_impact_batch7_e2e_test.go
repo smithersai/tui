@@ -23,7 +23,7 @@ func TestProjectsCLI_TUI(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "projects", "--json")
+		cmd := exec.CommandContext(t.Context(), binary, "projects", "--json")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,
@@ -61,7 +61,7 @@ func TestDirsCLI_TUI(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "dirs", "config")
+		cmd := exec.CommandContext(t.Context(), binary, "dirs", "config")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,
@@ -82,7 +82,7 @@ func TestDirsCLI_TUI(t *testing.T) {
 		fixture := newConfiguredFixture(t)
 		binary := buildSharedTUIBinary(t)
 
-		cmd := exec.Command(binary, "dirs", "data")
+		cmd := exec.CommandContext(t.Context(), binary, "dirs", "data")
 		cmd.Env = append(os.Environ(),
 			"CRUSH_GLOBAL_CONFIG="+fixture.configDir,
 			"CRUSH_GLOBAL_DATA="+fixture.dataDir,

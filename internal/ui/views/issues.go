@@ -346,7 +346,7 @@ func (v *IssuesView) closePrompt() {
 func (v *IssuesView) advanceCreatePrompt() tea.Cmd {
 	title := strings.TrimSpace(v.prompt.input.Value())
 	if title == "" {
-		v.prompt.err = errors.New("Title must not be empty")
+		v.prompt.err = errors.New("title must not be empty")
 		return nil
 	}
 

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/crush/internal/ui/components"
 	"github.com/charmbracelet/crush/internal/ui/styles"
 	uv "github.com/charmbracelet/ultraviolet"
@@ -110,7 +109,7 @@ func TestToastManager_TimedOutMsgDismissesToast(t *testing.T) {
 	require.NotNil(t, msg)
 
 	// Feed the timed-out message back to the manager.
-	m.Update(msg.(tea.Msg))
+	m.Update(msg)
 	assert.Equal(t, 0, m.Len(), "toast should be gone after TTL fires")
 }
 

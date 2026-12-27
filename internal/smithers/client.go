@@ -223,7 +223,7 @@ func NewClient(opts ...ClientOption) *Client {
 	if c.dbPath != "" {
 		db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro", c.dbPath))
 		if err == nil {
-			if err := db.Ping(); err == nil {
+			if err := db.PingContext(context.Background()); err == nil {
 				c.db = db
 			} else {
 				db.Close()

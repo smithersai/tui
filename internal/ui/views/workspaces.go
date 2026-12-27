@@ -374,7 +374,7 @@ func (v *WorkspacesView) attachCmd(workspace jjhub.Workspace) tea.Cmd {
 }
 
 func (v *WorkspacesView) sshCmd(workspaceID string) tea.Cmd {
-	cmd := exec.Command("jjhub", "workspace", "ssh", workspaceID) //nolint:gosec
+	cmd := exec.CommandContext(context.Background(), "jjhub", "workspace", "ssh", workspaceID) //nolint:gosec
 	start := time.Now()
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return workspaceConnectReturnMsg{

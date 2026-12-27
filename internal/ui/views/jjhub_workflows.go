@@ -315,7 +315,7 @@ func (v *JJHubWorkflowsView) Update(msg tea.Msg) (View, tea.Cmd) {
 				return v, nil
 			case key.Matches(msg, key.NewBinding(key.WithKeys("enter"))):
 				if v.prompt.workflow == nil {
-					v.prompt.err = errors.New("No workflow selected")
+					v.prompt.err = errors.New("no workflow selected")
 					return v, nil
 				}
 				return v, v.triggerWorkflowCmd(*v.prompt.workflow, v.prompt.input.Value())

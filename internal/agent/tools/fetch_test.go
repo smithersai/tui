@@ -156,7 +156,7 @@ func TestFetchTimeoutValidation(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("hello"))
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 
 	tests := []struct {
 		name    string
@@ -182,6 +182,7 @@ func TestFetchTimeoutValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			perms := newFetchMockPermissions(true)
 			tool := NewFetchTool(perms, t.TempDir(), srv.Client())
 
@@ -276,12 +277,11 @@ func TestFetchHTMLNoBodyTag(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(htmlContent))
 	}))
-	defer srv.Close()
-
-	perms := newFetchMockPermissions(true)
-	tool := NewFetchTool(perms, t.TempDir(), srv.Client())
+	t.Cleanup(srv.Close)
 
 	t.Run("html format with no body returns error", func(t *testing.T) {
+		t.Parallel()
+		tool := NewFetchTool(newFetchMockPermissions(true), t.TempDir(), srv.Client())
 		resp, err := runFetchTool(t, tool, FetchParams{
 			URL:    srv.URL,
 			Format: "html",
@@ -292,6 +292,8 @@ func TestFetchHTMLNoBodyTag(t *testing.T) {
 	})
 
 	t.Run("text format with no body returns empty text", func(t *testing.T) {
+		t.Parallel()
+		tool := NewFetchTool(newFetchMockPermissions(true), t.TempDir(), srv.Client())
 		resp, err := runFetchTool(t, tool, FetchParams{
 			URL:    srv.URL,
 			Format: "text",

@@ -677,8 +677,7 @@ func TestWorkspacesView_DeleteSnapshot_ConfirmFlow(t *testing.T) {
 	assert.Equal(t, workspacePromptDeleteSnapshot, wv.prompt.kind)
 
 	// Press Enter to confirm
-	updated, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	wv = updated.(*WorkspacesView)
+	_, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 
 	msg := cmd()
@@ -709,8 +708,7 @@ func TestWorkspacesView_CreateWorkspace_Flow(t *testing.T) {
 
 	// Type a name and press enter
 	wv.prompt.input.SetValue("new-ws")
-	updated, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	wv = updated.(*WorkspacesView)
+	_, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 
 	msg := cmd()
@@ -1070,8 +1068,7 @@ func TestWorkspacesView_ForkWorkspace_Flow(t *testing.T) {
 	assert.Equal(t, workspacePromptFork, wv.prompt.kind)
 
 	wv.prompt.input.SetValue("my-fork")
-	updated, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	wv = updated.(*WorkspacesView)
+	_, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 
 	msg := cmd()
@@ -1119,8 +1116,7 @@ func TestWorkspacesView_CreateSnapshot_Flow(t *testing.T) {
 	assert.Equal(t, workspacePromptSnapshot, wv.prompt.kind)
 
 	wv.prompt.input.SetValue("my-snapshot")
-	updated, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	wv = updated.(*WorkspacesView)
+	_, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 
 	msg := cmd()
@@ -1170,8 +1166,7 @@ func TestWorkspacesView_CreateFromSnapshot_Flow(t *testing.T) {
 	assert.Equal(t, workspacePromptCreateFromSnapshot, wv.prompt.kind)
 
 	wv.prompt.input.SetValue("from-snap")
-	updated, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	wv = updated.(*WorkspacesView)
+	_, cmd := wv.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	require.NotNil(t, cmd)
 
 	msg := cmd()

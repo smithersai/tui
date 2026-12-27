@@ -96,8 +96,12 @@ func (c *Client) GetTableSchema(ctx context.Context, tableName string) (*TableSc
 		if err != nil {
 			return nil, err
 		}
+		defer rows.Close()
 		cols, err := scanTableColumns(rows)
 		if err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 		return &TableSchema{TableName: tableName, Columns: cols}, nil
@@ -443,11 +447,8 @@ func buildRunCountQuery(filters MetricsFilter) (string, []any) {
 func scanTableColumns(rows interface {
 	Next() bool
 	Scan(dest ...any) error
-	Err() error
-	Close() error
 },
 ) ([]Column, error) {
-	defer rows.Close()
 	var cols []Column
 	for rows.Next() {
 		var col Column
@@ -462,7 +463,7 @@ func scanTableColumns(rows interface {
 		col.PrimaryKey = pk > 0
 		cols = append(cols, col)
 	}
-	return cols, rows.Err()
+	return cols, nil
 }
 
 // parseTableColumnsJSON converts PRAGMA table_info JSON output into a Column slice.

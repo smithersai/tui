@@ -283,11 +283,8 @@ func parseSSEStream(
 		case strings.HasPrefix(line, "id:"):
 			currentID = strings.TrimSpace(strings.TrimPrefix(line, "id:"))
 
-		case strings.HasPrefix(line, "retry:"):
-			// Reconnect interval hint — ignored (we use our own backoff).
-
 		default:
-			// Unknown field — ignore per SSE spec.
+			// Ignore unknown fields and retry hints. We use our own backoff.
 		}
 
 		_ = currentEventName // used for dispatch filtering above

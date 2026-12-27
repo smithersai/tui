@@ -15,7 +15,9 @@ func TestPprofServerStartsWhenProfileEnabled(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, server.Close()) })
 
 	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get("http://" + server.Addr + "/debug/pprof/")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+server.Addr+"/debug/pprof/", nil)
+	require.NoError(t, err)
+	resp, err := client.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)

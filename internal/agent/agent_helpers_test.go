@@ -432,6 +432,7 @@ func TestThinkTagRegex(t *testing.T) {
 	}
 	for i, tc := range cases {
 		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
+			t.Parallel()
 			got := thinkTagRegex.ReplaceAllString(tc.input, "")
 			assert.Equal(t, tc.expected, got)
 		})

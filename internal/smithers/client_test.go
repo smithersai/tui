@@ -887,7 +887,7 @@ func TestListRecentScores_SQLite(t *testing.T) {
 
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
-	_, err = db.Exec(`CREATE TABLE _smithers_scorer_results (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_scorer_results (
 		id TEXT, run_id TEXT, node_id TEXT, iteration INTEGER, attempt INTEGER,
 		scorer_id TEXT, scorer_name TEXT, source TEXT, score REAL, reason TEXT,
 		meta_json TEXT, input_json TEXT, output_json TEXT,
@@ -898,7 +898,7 @@ func TestListRecentScores_SQLite(t *testing.T) {
 	// Column order: id, run_id, node_id, iteration, attempt, scorer_id, scorer_name,
 	// source, score, reason, meta_json, input_json, output_json, latency_ms, scored_at_ms, duration_ms
 	for i, ts := range []int64{100, 300, 200} {
-		_, err = db.Exec(`INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		_, err = db.ExecContext(t.Context(), `INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			fmt.Sprintf("s%d", i), "run-1", "node-1", 0, 0,
 			"relevancy", "Relevancy", "live", 0.8+float64(i)*0.05,
 			nil, nil, nil, nil, nil, ts, nil)
@@ -925,7 +925,7 @@ func TestListRecentScores_NoTable(t *testing.T) {
 	dbPath := filepath.Join(dir, "smithers_notables.db")
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
-	_, _ = db.Exec("CREATE TABLE unrelated (id TEXT)")
+	_, _ = db.ExecContext(t.Context(), "CREATE TABLE unrelated (id TEXT)")
 	db.Close()
 
 	c := NewClient(WithDBPath(dbPath))
@@ -942,14 +942,14 @@ func TestListRecentScores_LimitRespected(t *testing.T) {
 	dbPath := filepath.Join(dir, "smithers_limit.db")
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
-	_, err = db.Exec(`CREATE TABLE _smithers_scorer_results (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_scorer_results (
 		id TEXT, run_id TEXT, node_id TEXT, iteration INTEGER, attempt INTEGER,
 		scorer_id TEXT, scorer_name TEXT, source TEXT, score REAL, reason TEXT,
 		meta_json TEXT, input_json TEXT, output_json TEXT,
 		latency_ms INTEGER, scored_at_ms INTEGER, duration_ms INTEGER)`)
 	require.NoError(t, err)
 	for i := 0; i < 10; i++ {
-		_, _ = db.Exec(`INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		_, _ = db.ExecContext(t.Context(), `INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			fmt.Sprintf("s%d", i), "run-1", "node-1", 0, 0,
 			"q", "Quality", "live", 0.5, nil, nil, nil, nil, nil, int64(i), nil)
 	}
@@ -985,7 +985,7 @@ func TestAggregateAllScores_SQLite(t *testing.T) {
 	dbPath := filepath.Join(dir, "smithers_agg.db")
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
-	_, err = db.Exec(`CREATE TABLE _smithers_scorer_results (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_scorer_results (
 		id TEXT, run_id TEXT, node_id TEXT, iteration INTEGER, attempt INTEGER,
 		scorer_id TEXT, scorer_name TEXT, source TEXT, score REAL, reason TEXT,
 		meta_json TEXT, input_json TEXT, output_json TEXT,
@@ -1003,7 +1003,7 @@ func TestAggregateAllScores_SQLite(t *testing.T) {
 		{"s4", "run-b", "faithfulness", "Faithfulness", "live", 1.00, 400},
 	}
 	for _, r := range rows {
-		_, err = db.Exec(`INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		_, err = db.ExecContext(t.Context(), `INSERT INTO _smithers_scorer_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			r.id, r.runID, "node-1", 0, 0,
 			r.scorerID, r.scorerName, r.source, r.score,
 			nil, nil, nil, nil, nil, r.ts, nil)

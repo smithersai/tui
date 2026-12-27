@@ -140,7 +140,7 @@ func (v *RunInspectView) hijackRunCmd(runID string) tea.Cmd {
 }
 
 func (v *RunInspectView) watchRunCmd(runID string) tea.Cmd {
-	cmd := exec.Command("jjhub", "run", "watch", runID) //nolint:gosec
+	cmd := exec.CommandContext(context.Background(), "jjhub", "run", "watch", runID) //nolint:gosec
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return runInspectWatchReturnMsg{runID: runID, err: err}
 	})
@@ -216,7 +216,7 @@ func (v *RunInspectView) Update(msg tea.Msg) (View, tea.Cmd) {
 			v.hijackErr = fmt.Errorf("cannot hijack: %s binary not found (%s). Install it or check PATH", s.AgentEngine, s.AgentBinary)
 			return v, nil
 		}
-		cmd := exec.Command(s.AgentBinary, s.ResumeArgs()...) //nolint:gosec
+		cmd := exec.CommandContext(context.Background(), s.AgentBinary, s.ResumeArgs()...) //nolint:gosec
 		if s.CWD != "" {
 			cmd.Dir = s.CWD
 		}

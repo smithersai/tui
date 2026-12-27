@@ -477,7 +477,7 @@ func (c *Client) StreamChat(ctx context.Context, runID string) (<-chan ChatBlock
 
 	ch := make(chan ChatBlock, 64)
 
-	go func() {
+	go func(resp *http.Response) {
 		defer resp.Body.Close()
 		defer close(ch)
 
@@ -528,7 +528,7 @@ func (c *Client) StreamChat(ctx context.Context, runID string) (<-chan ChatBlock
 				return
 			}
 		}
-	}()
+	}(resp)
 
 	return ch, nil
 }
@@ -624,7 +624,7 @@ func (c *Client) StreamRunEvents(ctx context.Context, runID string) (<-chan inte
 
 	ch := make(chan interface{}, 64)
 
-	go func() {
+	go func(resp *http.Response) {
 		defer resp.Body.Close()
 		defer close(ch)
 
@@ -713,7 +713,7 @@ func (c *Client) StreamRunEvents(ctx context.Context, runID string) (<-chan inte
 			send(RunEventErrorMsg{RunID: runID, Err: scanErr})
 		}
 		send(RunEventDoneMsg{RunID: runID})
-	}()
+	}(resp)
 
 	return ch, nil
 }
@@ -774,7 +774,7 @@ func (c *Client) StreamAllEvents(ctx context.Context) (<-chan interface{}, error
 
 	ch := make(chan interface{}, 64)
 
-	go func() {
+	go func(resp *http.Response) {
 		defer resp.Body.Close()
 		defer close(ch)
 
@@ -859,7 +859,7 @@ func (c *Client) StreamAllEvents(ctx context.Context) (<-chan interface{}, error
 			send(RunEventErrorMsg{Err: scanErr})
 		}
 		send(RunEventDoneMsg{})
-	}()
+	}(resp)
 
 	return ch, nil
 }

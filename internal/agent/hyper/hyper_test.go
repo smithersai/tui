@@ -406,7 +406,10 @@ func TestDoRequest_InvalidBaseURL(t *testing.T) {
 			headers: map[string]string{},
 		},
 	}
-	_, err := m.doRequest(context.Background(), false, fantasy.Call{})
+	resp, err := m.doRequest(t.Context(), false, fantasy.Call{})
+	if resp != nil {
+		defer resp.Body.Close()
+	}
 	require.Error(t, err)
 }
 

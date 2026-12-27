@@ -38,7 +38,7 @@ func TestInitiatorTransport_UserInitiator(t *testing.T) {
 	defer srv.Close()
 
 	body := `{"messages":[{"role":"user","content":"hello"}]}`
-	req, err := http.NewRequest(http.MethodPost, srv.URL, bytes.NewBufferString(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, bytes.NewBufferString(body))
 	require.NoError(t, err)
 
 	transport := &initiatorTransport{debug: false, isSubAgent: false}
@@ -56,7 +56,7 @@ func TestInitiatorTransport_AgentInitiator(t *testing.T) {
 	defer srv.Close()
 
 	body := `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"}]}`
-	req, err := http.NewRequest(http.MethodPost, srv.URL, bytes.NewBufferString(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, bytes.NewBufferString(body))
 	require.NoError(t, err)
 
 	transport := &initiatorTransport{debug: false, isSubAgent: false}
@@ -75,7 +75,7 @@ func TestInitiatorTransport_SubAgent(t *testing.T) {
 
 	// Body has no assistant role, but isSubAgent is true → should be "agent".
 	body := `{"messages":[{"role":"user","content":"hi"}]}`
-	req, err := http.NewRequest(http.MethodPost, srv.URL, bytes.NewBufferString(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, bytes.NewBufferString(body))
 	require.NoError(t, err)
 
 	transport := &initiatorTransport{debug: false, isSubAgent: true}
@@ -92,7 +92,7 @@ func TestInitiatorTransport_NoBody(t *testing.T) {
 	srv := newCapturingServer(t, &cap)
 	defer srv.Close()
 
-	req, err := http.NewRequest(http.MethodGet, srv.URL, http.NoBody)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	require.NoError(t, err)
 
 	transport := &initiatorTransport{debug: false, isSubAgent: false}
@@ -107,6 +107,9 @@ func TestInitiatorTransport_NoBody(t *testing.T) {
 func TestInitiatorTransport_NilRequest(t *testing.T) {
 	transport := &initiatorTransport{debug: false, isSubAgent: false}
 	resp, err := transport.RoundTrip(nil)
+	if resp != nil {
+		defer resp.Body.Close()
+	}
 	assert.Nil(t, resp)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "nil")
@@ -119,7 +122,7 @@ func TestInitiatorTransport_BodyPreserved(t *testing.T) {
 	defer srv.Close()
 
 	body := `{"messages":[{"role":"user","content":"hello"}]}`
-	req, err := http.NewRequest(http.MethodPost, srv.URL, bytes.NewBufferString(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, bytes.NewBufferString(body))
 	require.NoError(t, err)
 
 	transport := &initiatorTransport{debug: false, isSubAgent: false}

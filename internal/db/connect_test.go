@@ -73,6 +73,7 @@ func TestConnect_RunsMigrations(t *testing.T) {
 	var tableName string
 	require.NoError(t, rows.Scan(&tableName))
 	assert.Equal(t, "sessions", tableName)
+	require.NoError(t, rows.Err())
 
 	// Also verify the messages table exists (part of the same initial migration).
 	rows2, err := db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type='table' AND name='messages'")
@@ -80,6 +81,7 @@ func TestConnect_RunsMigrations(t *testing.T) {
 	defer rows2.Close()
 
 	require.True(t, rows2.Next(), "messages table should exist after migrations")
+	require.NoError(t, rows2.Err())
 }
 
 func TestConnect_MultipleCalls(t *testing.T) {

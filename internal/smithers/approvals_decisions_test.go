@@ -100,7 +100,7 @@ func TestListRecentDecisions_SQLite(t *testing.T) {
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
 
-	_, err = db.Exec(`CREATE TABLE _smithers_approvals (
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE _smithers_approvals (
 		id TEXT, run_id TEXT, node_id TEXT, workflow_path TEXT, gate TEXT,
 		status TEXT, payload TEXT, requested_at INTEGER,
 		resolved_at INTEGER, resolved_by TEXT)`)
@@ -117,7 +117,7 @@ func TestListRecentDecisions_SQLite(t *testing.T) {
 		{"a3", "pending", nil, nil}, // should be excluded by the filter
 	}
 	for i, r := range rows {
-		_, err = db.Exec(
+		_, err = db.ExecContext(t.Context(),
 			`INSERT INTO _smithers_approvals VALUES (?,?,?,?,?,?,?,?,?,?)`,
 			r.id, fmt.Sprintf("run-%d", i), fmt.Sprintf("node-%d", i),
 			"wf.tsx", "Continue?", r.status, "", int64(1700000000000),

@@ -257,9 +257,9 @@ func TestExitCodeFromError_ExitError(t *testing.T) {
 	// Run a process that exits with a known non-zero code.
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", "exit 42")
+		cmd = exec.CommandContext(t.Context(), "cmd", "/C", "exit 42")
 	} else {
-		cmd = exec.Command("sh", "-c", "exit 42")
+		cmd = exec.CommandContext(t.Context(), "sh", "-c", "exit 42")
 	}
 	err := cmd.Run()
 	if err == nil {
