@@ -57,6 +57,8 @@ func TestLoadAll_MixedSources(t *testing.T) {
 // TestBuildCommandSources asserts that Codeplane command directories are
 // preferred while legacy Smithers/Crush directories remain searchable.
 func TestBuildCommandSources(t *testing.T) {
+	homeDir, err := os.UserHomeDir()
+	require.NoError(t, err)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
 	cfg := &config.Config{
@@ -76,9 +78,9 @@ func TestBuildCommandSources(t *testing.T) {
 	require.Contains(t, paths, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "codeplane", "commands"))
 	require.Contains(t, paths, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "smithers-tui", "commands"))
 	require.Contains(t, paths, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "crush", "commands"))
-	require.Contains(t, paths, filepath.Join(os.Getenv("HOME"), ".codeplane", "commands"))
-	require.Contains(t, paths, filepath.Join(os.Getenv("HOME"), ".smithers-tui", "commands"))
-	require.Contains(t, paths, filepath.Join(os.Getenv("HOME"), ".crush", "commands"))
+	require.Contains(t, paths, filepath.Join(homeDir, ".codeplane", "commands"))
+	require.Contains(t, paths, filepath.Join(homeDir, ".smithers-tui", "commands"))
+	require.Contains(t, paths, filepath.Join(homeDir, ".crush", "commands"))
 	require.True(t, strings.HasSuffix(paths[len(paths)-1], filepath.Join(".codeplane", "commands")))
 }
 
