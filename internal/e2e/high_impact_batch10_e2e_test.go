@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -158,24 +159,24 @@ func TestEditorEscapeClearsHistory_TUI(t *testing.T) {
 		defer tui.Terminate()
 
 		require.NoError(t, tui.WaitForText("old prompt one", 15*time.Second))
-		ensureEditorFocus(t, tui)
+		// A continued session starts on the transcript. Backtab moves
+		// directly to the editor even with the navigation sidebar open.
+		require.NoError(t, tui.WaitForText("focus editor", 5*time.Second))
+		tui.SendText("\x1b[Z")
+		require.NoError(t, tui.WaitForText("focus chat", 5*time.Second))
 
-		// Type a draft message.
-		tui.SendKeys("my draft text")
+		tui.SendText("my draft text")
 		require.NoError(t, tui.WaitForText("my draft text", 5*time.Second))
 
-		// Navigate up into history (replaces editor with old prompt).
-		tui.SendKeys("\x1b[A") // up arrow
-		time.Sleep(500 * time.Millisecond)
-
-		// Editor should now show a history entry, not our draft.
-		require.NoError(t, tui.WaitForAnyText([]string{
-			"old prompt two", "old prompt one",
-		}, 5*time.Second))
-
-		// Escape should restore our draft.
+		// First Up moves to the start of the line, second Up enters history.
+		tui.SendText("\x1b[A\x1b[A")
+		require.NoError(t, tui.WaitForNoText("my draft text", 5*time.Second))
+		// Both seeded prompts are visible in the transcript. One must
+		// also be visible in the editor before we try restoring the draft.
+		require.Eventually(t, func() bool {
+			return strings.Count(tui.bufferText(), "old prompt ") == 3
+		}, 5*time.Second, pollInterval)
 		tui.SendKeys("\x1b")
-		time.Sleep(500 * time.Millisecond)
 
 		// Draft text should be restored.
 		require.NoError(t, tui.WaitForText("my draft text", 5*time.Second))
