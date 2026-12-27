@@ -2,35 +2,30 @@ package main
 
 import (
 	"net/http"
-	"os"
-	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestPprofServerStartsWhenProfileEnabled(t *testing.T) {
-	cmd := exec.Command("go", "run", ".")
-	cmd.Env = append(os.Environ(), "CODEPLANE_PROFILE=1")
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer cmd.Process.Kill()
+	t.Setenv("CODEPLANE_PROFILE", "1")
+	server := startPprof("127.0.0.1:0")
+	require.NotNil(t, server)
+	t.Cleanup(func() { require.NoError(t, server.Close()) })
 
-	// Wait for the pprof server to come up.
-	var resp *http.Response
-	for range 20 {
-		time.Sleep(250 * time.Millisecond)
-		r, err := http.Get("http://localhost:6060/debug/pprof/")
-		if err == nil {
-			resp = r
-			resp.Body.Close()
-			break
-		}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + server.Addr + "/debug/pprof/")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+func TestPprofServerStaysOffWhenProfileDisabled(t *testing.T) {
+	t.Setenv("CODEPLANE_PROFILE", "")
+	server := startPprof("127.0.0.1:0")
+	if server != nil {
+		defer server.Close()
 	}
-	if resp == nil {
-		t.Fatal("pprof server never became reachable")
-	}
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d", resp.StatusCode)
-	}
+	require.Nil(t, server)
 }

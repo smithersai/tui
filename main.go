@@ -11,7 +11,9 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	_ "net/http/pprof"
 	"os"
@@ -21,14 +23,26 @@ import (
 )
 
 func main() {
-	if os.Getenv("CODEPLANE_PROFILE") != "" {
-		go func() {
-			slog.Info("Serving pprof at localhost:6060")
-			if httpErr := http.ListenAndServe("localhost:6060", nil); httpErr != nil {
-				slog.Error("Failed to pprof listen", "error", httpErr)
-			}
-		}()
+	startPprof("localhost:6060")
+	cmd.Execute()
+}
+
+func startPprof(addr string) *http.Server {
+	if os.Getenv("CODEPLANE_PROFILE") == "" {
+		return nil
 	}
 
-	cmd.Execute()
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		slog.Error("Failed to listen for pprof", "error", err)
+		return nil
+	}
+	server := &http.Server{Addr: listener.Addr().String()}
+	go func() {
+		slog.Info("Serving pprof", "addr", server.Addr)
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("Failed to serve pprof", "error", err)
+		}
+	}()
+	return server
 }
