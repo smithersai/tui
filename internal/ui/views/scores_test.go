@@ -7,8 +7,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/crush/internal/smithers"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,12 +34,16 @@ func TestScoresView_LoadedMsg(t *testing.T) {
 	v.loading = true
 
 	scores := []smithers.ScoreRow{
-		{ID: "s1", RunID: "run-abc123", NodeID: "node-1", ScorerID: "relevancy",
-			ScorerName: "Relevancy", Source: "live", Score: 0.92, ScoredAtMs: 1000},
+		{
+			ID: "s1", RunID: "run-abc123", NodeID: "node-1", ScorerID: "relevancy",
+			ScorerName: "Relevancy", Source: "live", Score: 0.92, ScoredAtMs: 1000,
+		},
 	}
 	agg := []smithers.AggregateScore{
-		{ScorerID: "relevancy", ScorerName: "Relevancy", Count: 1, Mean: 0.92,
-			Min: 0.92, Max: 0.92, P50: 0.92},
+		{
+			ScorerID: "relevancy", ScorerName: "Relevancy", Count: 1, Mean: 0.92,
+			Min: 0.92, Max: 0.92, P50: 0.92,
+		},
 	}
 
 	v2, _ := v.Update(scoresLoadedMsg{scores: scores, agg: agg})
@@ -124,12 +128,16 @@ func TestScoresView_ViewWithData(t *testing.T) {
 	v := NewScoresView(smithers.NewClient())
 	v.loading = false
 	v.scores = []smithers.ScoreRow{
-		{RunID: "abc12345", NodeID: "review", ScorerID: "rel", ScorerName: "Relevancy",
-			Source: "live", Score: 0.95, ScoredAtMs: 9999},
+		{
+			RunID: "abc12345", NodeID: "review", ScorerID: "rel", ScorerName: "Relevancy",
+			Source: "live", Score: 0.95, ScoredAtMs: 9999,
+		},
 	}
 	v.agg = []smithers.AggregateScore{
-		{ScorerID: "rel", ScorerName: "Relevancy", Count: 1, Mean: 0.95,
-			Min: 0.95, Max: 0.95, P50: 0.95},
+		{
+			ScorerID: "rel", ScorerName: "Relevancy", Count: 1, Mean: 0.95,
+			Min: 0.95, Max: 0.95, P50: 0.95,
+		},
 	}
 	v.width = 120
 	out := v.View()
@@ -159,8 +167,10 @@ func TestScoresView_ScorerNameTruncation(t *testing.T) {
 	v := NewScoresView(smithers.NewClient())
 	v.loading = false
 	v.agg = []smithers.AggregateScore{
-		{ScorerID: "x", ScorerName: "A Very Long Scorer Name That Exceeds Limit",
-			Count: 1, Mean: 0.5, Min: 0.5, Max: 0.5, P50: 0.5},
+		{
+			ScorerID: "x", ScorerName: "A Very Long Scorer Name That Exceeds Limit",
+			Count: 1, Mean: 0.5, Min: 0.5, Max: 0.5, P50: 0.5,
+		},
 	}
 	v.width = 120
 	out := v.renderScorerTable()
@@ -605,8 +615,10 @@ func TestScoresView_RenderSummaryPlaceholders(t *testing.T) {
 	v := NewScoresView(smithers.NewClient())
 	v.loading = false
 	v.scores = []smithers.ScoreRow{
-		{RunID: "run-1", NodeID: "node", ScorerID: "s", ScorerName: "S",
-			Source: "live", Score: 0.75, ScoredAtMs: 1},
+		{
+			RunID: "run-1", NodeID: "node", ScorerID: "s", ScorerName: "S",
+			Source: "live", Score: 0.75, ScoredAtMs: 1,
+		},
 	}
 	v.agg = []smithers.AggregateScore{
 		{ScorerID: "s", ScorerName: "S", Count: 1, Mean: 0.75, Min: 0.75, Max: 0.75, P50: 0.75},

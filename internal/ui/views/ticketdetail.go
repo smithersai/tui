@@ -92,7 +92,6 @@ func (v *TicketDetailView) SetSize(width, height int) {
 // Update handles messages for the ticket detail view.
 func (v *TicketDetailView) Update(msg tea.Msg) (View, tea.Cmd) {
 	switch msg := msg.(type) {
-
 	case tea.WindowSizeMsg:
 		v.SetSize(msg.Width, msg.Height)
 		return v, nil
@@ -301,7 +300,7 @@ func (v *TicketDetailView) View() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 	}
 
 	// Render markdown (uses cache when width unchanged).

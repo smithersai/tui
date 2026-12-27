@@ -489,8 +489,10 @@ func TestListPendingApprovals_ParsePlainJSON(t *testing.T) {
 	// Verify that parseApprovalsJSON handles plain JSON arrays correctly.
 	now := int64(1700000000000)
 	data, _ := json.Marshal([]Approval{
-		{ID: "plain-1", RunID: "run-p", NodeID: "n1", Gate: "Plain Gate",
-			Status: "pending", RequestedAt: now},
+		{
+			ID: "plain-1", RunID: "run-p", NodeID: "n1", Gate: "Plain Gate",
+			Status: "pending", RequestedAt: now,
+		},
 	})
 
 	approvals, err := parseApprovalsJSON(data)
@@ -856,8 +858,8 @@ func TestListTickets_Filesystem(t *testing.T) {
 	// ListTickets now reads from .smithers/tickets/*.md on the filesystem.
 	dir := t.TempDir()
 	ticketsDir := filepath.Join(dir, ".smithers", "tickets")
-	require.NoError(t, os.MkdirAll(ticketsDir, 0755))
-	require.NoError(t, os.WriteFile(filepath.Join(ticketsDir, "test-ticket.md"), []byte("# Test\n\nContent here."), 0644))
+	require.NoError(t, os.MkdirAll(ticketsDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(ticketsDir, "test-ticket.md"), []byte("# Test\n\nContent here."), 0o644))
 
 	c := NewClient(WithWorkingDir(dir))
 	tickets, err := c.ListTickets(context.Background())

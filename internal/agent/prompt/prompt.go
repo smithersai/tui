@@ -20,15 +20,15 @@ import (
 
 // Prompt represents a template-based prompt generator.
 type Prompt struct {
-	name                string
-	template            string
-	now                 func() time.Time
-	platform            string
-	workingDir          string
-	smithersMode        bool
-	smithersWorkflowDir string
-	smithersMCPServer   string
-	smithersActiveRuns  []ActiveRunContext
+	name                     string
+	template                 string
+	now                      func() time.Time
+	platform                 string
+	workingDir               string
+	smithersMode             bool
+	smithersWorkflowDir      string
+	smithersMCPServer        string
+	smithersActiveRuns       []ActiveRunContext
 	smithersPendingApprovals int
 }
 

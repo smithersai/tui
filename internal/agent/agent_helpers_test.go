@@ -22,13 +22,13 @@ import (
 // pure/helper methods that don't require a DB or running model.
 func newMinimalAgent() *sessionAgent {
 	return &sessionAgent{
-		largeModel:   csync.NewValue(Model{}),
-		smallModel:   csync.NewValue(Model{}),
-		systemPrompt: csync.NewValue(""),
+		largeModel:         csync.NewValue(Model{}),
+		smallModel:         csync.NewValue(Model{}),
+		systemPrompt:       csync.NewValue(""),
 		systemPromptPrefix: csync.NewValue(""),
-		tools:          csync.NewSliceFrom[fantasy.AgentTool](nil),
-		messageQueue:   csync.NewMap[string, []SessionAgentCall](),
-		activeRequests: csync.NewMap[string, context.CancelFunc](),
+		tools:              csync.NewSliceFrom[fantasy.AgentTool](nil),
+		messageQueue:       csync.NewMap[string, []SessionAgentCall](),
+		activeRequests:     csync.NewMap[string, context.CancelFunc](),
 	}
 }
 
@@ -185,9 +185,9 @@ func TestUpdateSessionUsage_CatwalkCost(t *testing.T) {
 	a := newMinimalAgent()
 	model := Model{
 		CatwalkCfg: catwalk.Model{
-			CostPer1MIn:       3.0,
-			CostPer1MOut:      15.0,
-			CostPer1MInCached: 0.3,
+			CostPer1MIn:        3.0,
+			CostPer1MOut:       15.0,
+			CostPer1MInCached:  0.3,
 			CostPer1MOutCached: 1.5,
 		},
 	}

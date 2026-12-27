@@ -156,7 +156,7 @@ func (p *ticketListPane) View() string {
 
 	// Scroll indicator when list is clipped.
 	if len(p.tickets) > visibleCount {
-		b.WriteString(fmt.Sprintf("\n  (%d/%d)", p.cursor+1, len(p.tickets)))
+		fmt.Fprintf(&b, "\n  (%d/%d)", p.cursor+1, len(p.tickets))
 	}
 
 	return b.String()
@@ -387,7 +387,7 @@ func (v *TicketsView) View() string {
 		return b.String()
 	}
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 

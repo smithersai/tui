@@ -708,7 +708,7 @@ func (v *WorkflowsView) View() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		b.WriteString("  Check that smithers is on PATH.\n")
 		return b.String()
 	}
@@ -882,14 +882,14 @@ func (v *WorkflowsView) renderDAGOverlay(b *strings.Builder) {
 	keyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
 
 	b.WriteString("  " + titleStyle.Render("Workflow Info") + "\n")
-	b.WriteString(fmt.Sprintf("  ID:   %s\n", dag.WorkflowID))
-	b.WriteString(fmt.Sprintf("  Mode: %s\n", dag.Mode))
+	fmt.Fprintf(b, "  ID:   %s\n", dag.WorkflowID)
+	fmt.Fprintf(b, "  Mode: %s\n", dag.Mode)
 
 	// Agent assignment: EntryTaskID is the first task that receives run input.
 	// When present this identifies which "agent" node is the entry point.
 	if dag.EntryTaskID != nil && *dag.EntryTaskID != "" {
 		b.WriteString("  " + titleStyle.Render("Agent Assignment") + "\n")
-		b.WriteString(fmt.Sprintf("  Entry task:  %s\n", keyStyle.Render(*dag.EntryTaskID)))
+		fmt.Fprintf(b, "  Entry task:  %s\n", keyStyle.Render(*dag.EntryTaskID))
 	}
 
 	if dag.Message != nil && *dag.Message != "" {
@@ -923,9 +923,9 @@ func (v *WorkflowsView) renderDAGOverlay(b *strings.Builder) {
 				if typ == "" {
 					typ = "string"
 				}
-				b.WriteString(fmt.Sprintf("  %d. %s\n", i+1, f.Label))
-				b.WriteString(fmt.Sprintf("     key:  %s\n", keyStyle.Render(f.Key)))
-				b.WriteString(fmt.Sprintf("     type: %s\n", faintStyle.Render(typ)))
+				fmt.Fprintf(b, "  %d. %s\n", i+1, f.Label)
+				fmt.Fprintf(b, "     key:  %s\n", keyStyle.Render(f.Key))
+				fmt.Fprintf(b, "     type: %s\n", faintStyle.Render(typ))
 			}
 		}
 	} else {
@@ -975,7 +975,7 @@ func (v *WorkflowsView) renderDoctorOverlay(b *strings.Builder) {
 		default:
 			badge = "•"
 		}
-		b.WriteString(fmt.Sprintf("  %s  %s\n", badge, issue.Message))
+		fmt.Fprintf(b, "  %s  %s\n", badge, issue.Message)
 	}
 
 	if len(v.doctorIssues) == 0 {
@@ -1073,7 +1073,7 @@ func (v *WorkflowsView) renderNarrow(b *strings.Builder) {
 
 	// Scroll indicator when list is clipped.
 	if len(v.workflows) > ps {
-		b.WriteString(fmt.Sprintf("\n  (%d/%d)", v.cursor+1, len(v.workflows)))
+		fmt.Fprintf(b, "\n  (%d/%d)", v.cursor+1, len(v.workflows))
 	}
 }
 

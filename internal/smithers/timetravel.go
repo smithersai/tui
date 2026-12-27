@@ -22,8 +22,9 @@ import (
 // snapshot number ascending.
 //
 // Routes: HTTP GET /snapshot/list?runId={runID}
-//       → SQLite SELECT from _smithers_snapshots
-//       → exec smithers snapshot list {runID} --format json
+//
+//	→ SQLite SELECT from _smithers_snapshots
+//	→ exec smithers snapshot list {runID} --format json
 func (c *Client) ListSnapshots(ctx context.Context, runID string) ([]Snapshot, error) {
 	// 1. Try HTTP
 	if c.isServerAvailable() {
@@ -58,8 +59,9 @@ func (c *Client) ListSnapshots(ctx context.Context, runID string) ([]Snapshot, e
 // GetSnapshot retrieves a single snapshot by its ID.
 //
 // Routes: HTTP GET /snapshot/{snapshotID}
-//       → SQLite SELECT from _smithers_snapshots
-//       → exec smithers snapshot get {snapshotID} --format json
+//
+//	→ SQLite SELECT from _smithers_snapshots
+//	→ exec smithers snapshot get {snapshotID} --format json
 func (c *Client) GetSnapshot(ctx context.Context, snapshotID string) (*Snapshot, error) {
 	// 1. Try HTTP
 	if c.isServerAvailable() {
@@ -102,7 +104,8 @@ func (c *Client) GetSnapshot(ctx context.Context, snapshotID string) (*Snapshot,
 // The diff is ordered from → to, showing what changed between the two states.
 //
 // Routes: HTTP GET /snapshot/diff?from={fromID}&to={toID}
-//       → exec smithers snapshot diff {fromID} {toID} --format json
+//
+//	→ exec smithers snapshot diff {fromID} {toID} --format json
 //
 // Note: Diffing is compute-intensive and is not available via direct SQLite
 // (requires the TypeScript runtime). The exec fallback is always attempted
@@ -134,7 +137,8 @@ func (c *Client) DiffSnapshots(ctx context.Context, fromID, toID string) (*Snaps
 // can be resumed independently of the original run.
 //
 // Routes: HTTP POST /snapshot/fork
-//       → exec smithers fork {snapshotID} [options] --format json
+//
+//	→ exec smithers fork {snapshotID} [options] --format json
 func (c *Client) ForkRun(ctx context.Context, snapshotID string, opts ForkOptions) (*ForkReplayRun, error) {
 	type forkRequest struct {
 		SnapshotID   string            `json:"snapshotId"`
@@ -179,7 +183,8 @@ func (c *Client) ForkRun(ctx context.Context, snapshotID string, opts ForkOption
 // inputs, allowing deterministic reproduction of past runs.
 //
 // Routes: HTTP POST /snapshot/replay
-//       → exec smithers replay {snapshotID} [options] --format json
+//
+//	→ exec smithers replay {snapshotID} [options] --format json
 func (c *Client) ReplayRun(ctx context.Context, snapshotID string, opts ReplayOptions) (*ForkReplayRun, error) {
 	type replayRequest struct {
 		SnapshotID string  `json:"snapshotId"`

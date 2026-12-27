@@ -455,9 +455,7 @@ func TestApprovalsView_ShortHelpIncludesApproveForPending(t *testing.T) {
 	bindings := v.ShortHelp()
 	var keys []string
 	for _, b := range bindings {
-		for _, k := range b.Keys() {
-			keys = append(keys, k)
-		}
+		keys = append(keys, b.Keys()...)
 	}
 	assert.Contains(t, keys, "a", "ShortHelp should contain 'a' for pending items")
 	assert.Contains(t, keys, "d", "ShortHelp should contain 'd' for pending items")
@@ -475,9 +473,7 @@ func TestApprovalsView_ShortHelpNoApproveForResolved(t *testing.T) {
 	bindings := v.ShortHelp()
 	var keys []string
 	for _, b := range bindings {
-		for _, k := range b.Keys() {
-			keys = append(keys, k)
-		}
+		keys = append(keys, b.Keys()...)
 	}
 	assert.NotContains(t, keys, "a", "ShortHelp should not contain 'a' for resolved items")
 	assert.NotContains(t, keys, "d", "ShortHelp should not contain 'd' for resolved items")

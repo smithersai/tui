@@ -376,9 +376,10 @@ func (v *IssuesView) renderPrompt(width int) string {
 
 	title := "Create issue"
 	description := "Enter a title for the new JJHub issue."
-	if v.prompt.kind == issuePromptCreateBody {
+	switch v.prompt.kind {
+	case issuePromptCreateBody:
 		description = "Add an optional body, then press Enter again to submit."
-	} else if v.prompt.kind == issuePromptCloseComment {
+	case issuePromptCloseComment:
 		title = "Close issue"
 		description = "Optional closing comment."
 	}

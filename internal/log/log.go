@@ -19,9 +19,7 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-var (
-	initialized atomic.Bool
-)
+var initialized atomic.Bool
 
 func Setup(logFile string, debug bool, ws ...io.Writer) {
 	setup(logFile, debug, ws...)

@@ -103,7 +103,7 @@ func workflowBaseName(path string) string {
 type notificationTracker struct {
 	mu            sync.Mutex
 	seenRunStates map[string]smithers.RunStatus // runID → last toasted status
-	seenApprovals map[string]struct{}            // approvalID → seen
+	seenApprovals map[string]struct{}           // approvalID → seen
 }
 
 // newNotificationTracker creates an initialized notificationTracker.

@@ -433,8 +433,10 @@ func TestInspectRun_Exec_WithTasks(t *testing.T) {
 	attempt := 1
 	updated := int64(1700000003000)
 	tasks := []RunTask{
-		{NodeID: "node-a", Label: &label, Iteration: 0, State: TaskStateFinished,
-			LastAttempt: &attempt, UpdatedAtMs: &updated},
+		{
+			NodeID: "node-a", Label: &label, Iteration: 0, State: TaskStateFinished,
+			LastAttempt: &attempt, UpdatedAtMs: &updated,
+		},
 		{NodeID: "node-b", Iteration: 0, State: TaskStateRunning},
 	}
 

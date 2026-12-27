@@ -739,7 +739,7 @@ func (v *SQLBrowserView) View() string {
 		return b.String()
 	}
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 

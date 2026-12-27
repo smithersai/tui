@@ -30,7 +30,7 @@ func drawToString(m *components.ToastManager, w, h int) string {
 	}
 	scr := uv.NewScreen(w, h)
 	m.Draw(scr, scr.Bounds())
-	return scr.Buffer.String()
+	return scr.String()
 }
 
 // ---------------------------------------------------------------------------

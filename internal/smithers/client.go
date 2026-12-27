@@ -559,8 +559,10 @@ func (c *Client) Approve(ctx context.Context, runID, nodeID string, iteration in
 	}
 
 	// 2. Fall back to exec (no SQLite tier for mutations)
-	args := []string{"approve", runID, "--node", nodeID,
-		"--iteration", strconv.Itoa(iteration), "--format", "json"}
+	args := []string{
+		"approve", runID, "--node", nodeID,
+		"--iteration", strconv.Itoa(iteration), "--format", "json",
+	}
 	if note != "" {
 		args = append(args, "--note", note)
 	}
@@ -582,8 +584,10 @@ func (c *Client) Deny(ctx context.Context, runID, nodeID string, iteration int, 
 	}
 
 	// 2. Fall back to exec (no SQLite tier for mutations)
-	args := []string{"deny", runID, "--node", nodeID,
-		"--iteration", strconv.Itoa(iteration), "--format", "json"}
+	args := []string{
+		"deny", runID, "--node", nodeID,
+		"--iteration", strconv.Itoa(iteration), "--format", "json",
+	}
 	if reason != "" {
 		args = append(args, "--reason", reason)
 	}

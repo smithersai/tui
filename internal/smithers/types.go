@@ -89,12 +89,12 @@ type Approval struct {
 	RunID        string  `json:"runId"`
 	NodeID       string  `json:"nodeId"`
 	WorkflowPath string  `json:"workflowPath"`
-	Gate         string  `json:"gate"`         // The question or gate name
-	Status       string  `json:"status"`       // "pending" | "approved" | "denied"
-	Payload      string  `json:"payload"`      // JSON payload with task inputs/context
-	RequestedAt  int64   `json:"requestedAt"`  // Unix ms
-	ResolvedAt   *int64  `json:"resolvedAt"`   // Unix ms, nil if pending
-	ResolvedBy   *string `json:"resolvedBy"`   // Who resolved, nil if pending
+	Gate         string  `json:"gate"`        // The question or gate name
+	Status       string  `json:"status"`      // "pending" | "approved" | "denied"
+	Payload      string  `json:"payload"`     // JSON payload with task inputs/context
+	RequestedAt  int64   `json:"requestedAt"` // Unix ms
+	ResolvedAt   *int64  `json:"resolvedAt"`  // Unix ms, nil if pending
+	ResolvedBy   *string `json:"resolvedBy"`  // Who resolved, nil if pending
 }
 
 // ApprovalDecision represents a historical approval decision (approved or denied).
@@ -105,11 +105,11 @@ type ApprovalDecision struct {
 	RunID        string  `json:"runId"`
 	NodeID       string  `json:"nodeId"`
 	WorkflowPath string  `json:"workflowPath"`
-	Gate         string  `json:"gate"`         // Gate label / question
-	Decision     string  `json:"decision"`     // "approved" | "denied"
-	DecidedAt    int64   `json:"decidedAt"`    // Unix ms
-	DecidedBy    *string `json:"decidedBy"`    // Who made the decision (nil if unknown)
-	RequestedAt  int64   `json:"requestedAt"`  // Unix ms
+	Gate         string  `json:"gate"`        // Gate label / question
+	Decision     string  `json:"decision"`    // "approved" | "denied"
+	DecidedAt    int64   `json:"decidedAt"`   // Unix ms
+	DecidedBy    *string `json:"decidedBy"`   // Who made the decision (nil if unknown)
+	RequestedAt  int64   `json:"requestedAt"` // Unix ms
 }
 
 // RunContext holds lightweight run-level metadata used by the approval detail

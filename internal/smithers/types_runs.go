@@ -107,14 +107,14 @@ type RunFilter struct {
 // The Type field is the discriminator; maps to SmithersEvent in
 // smithers/src/SmithersEvent.ts
 type RunEvent struct {
-	Type        string          `json:"type"`
-	RunID       string          `json:"runId"`
-	NodeID      string          `json:"nodeId,omitempty"`
-	Iteration   int             `json:"iteration,omitempty"`
-	Attempt     int             `json:"attempt,omitempty"`
-	Status      string          `json:"status,omitempty"`
-	TimestampMs int64           `json:"timestampMs"`
-	Seq         int             `json:"seq,omitempty"`
+	Type        string `json:"type"`
+	RunID       string `json:"runId"`
+	NodeID      string `json:"nodeId,omitempty"`
+	Iteration   int    `json:"iteration,omitempty"`
+	Attempt     int    `json:"attempt,omitempty"`
+	Status      string `json:"status,omitempty"`
+	TimestampMs int64  `json:"timestampMs"`
+	Seq         int    `json:"seq,omitempty"`
 	// Raw preserves the original JSON for forwarding or debugging.
 	Raw json.RawMessage `json:"-"`
 }

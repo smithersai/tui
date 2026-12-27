@@ -355,7 +355,7 @@ func (v *MemoryView) renderList() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 
@@ -521,7 +521,7 @@ func (v *MemoryView) renderRecallResults() string {
 	}
 
 	if v.recallErr != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.recallErr))
+		fmt.Fprintf(&b, "  Error: %v\n", v.recallErr)
 		return b.String()
 	}
 

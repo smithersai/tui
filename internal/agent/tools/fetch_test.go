@@ -39,6 +39,7 @@ func (m *fetchMockPermissions) SkipRequests() bool                             {
 func (m *fetchMockPermissions) SubscribeNotifications(_ context.Context) <-chan pubsub.Event[permission.PermissionNotification] {
 	return nil
 }
+
 func (m *fetchMockPermissions) Request(_ context.Context, _ permission.CreatePermissionRequest) (bool, error) {
 	return m.grantAll, nil
 }

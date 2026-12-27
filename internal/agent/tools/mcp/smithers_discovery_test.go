@@ -56,7 +56,6 @@ func TestSmithersMCPDefaultInjectedIntoConfig(t *testing.T) {
 	}
 }
 
-
 // TestSmithersMCPToolDiscoveryWithMockServer tests tool discovery with a mock in-memory MCP server.
 func TestSmithersMCPToolDiscoveryWithMockServer(t *testing.T) {
 	t.Parallel()

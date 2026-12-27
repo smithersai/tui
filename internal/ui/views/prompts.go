@@ -446,7 +446,7 @@ func (v *PromptsView) View() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 
@@ -561,7 +561,7 @@ func (v *PromptsView) renderDetail(width int) string {
 	}
 
 	if v.sourceErr != nil {
-		b.WriteString(fmt.Sprintf("Error loading source: %v", v.sourceErr))
+		fmt.Fprintf(&b, "Error loading source: %v", v.sourceErr)
 		return b.String()
 	}
 
@@ -712,7 +712,7 @@ func (v *PromptsView) renderDetailPreview(width int, loaded *smithers.Prompt) st
 		return b.String()
 	}
 	if v.discoverPropsErr != nil {
-		b.WriteString(fmt.Sprintf("Props error: %v\n", v.discoverPropsErr))
+		fmt.Fprintf(&b, "Props error: %v\n", v.discoverPropsErr)
 	}
 
 	// Show discovered props with their current values.
@@ -739,7 +739,7 @@ func (v *PromptsView) renderDetailPreview(width int, loaded *smithers.Prompt) st
 		return b.String()
 	}
 	if v.previewErr != nil {
-		b.WriteString(fmt.Sprintf("Preview error: %v\n", v.previewErr))
+		fmt.Fprintf(&b, "Preview error: %v\n", v.previewErr)
 		return b.String()
 	}
 	if v.previewText == "" {

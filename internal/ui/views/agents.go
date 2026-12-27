@@ -181,13 +181,13 @@ func (v *AgentsView) View() string {
 	}
 
 	if v.launching {
-		b.WriteString(fmt.Sprintf("  Launching %s...\n", v.launchingName))
+		fmt.Fprintf(&b, "  Launching %s...\n", v.launchingName)
 		b.WriteString("  Smithers TUI will resume when you exit.\n")
 		return b.String()
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 
@@ -267,7 +267,7 @@ func (v *AgentsView) writeAgentRow(b *strings.Builder, agent smithers.Agent, idx
 	b.WriteString("  " + styledIcon + " " + agent.Status)
 
 	if detailed {
-		b.WriteString(fmt.Sprintf("   Auth: %s  API Key: %s", styledCheck(t, agent.HasAuth), styledCheck(t, agent.HasAPIKey)))
+		fmt.Fprintf(b, "   Auth: %s  API Key: %s", styledCheck(t, agent.HasAuth), styledCheck(t, agent.HasAPIKey))
 		if len(agent.Roles) > 0 {
 			b.WriteString("   Roles: " + strings.Join(capitalizeRoles(agent.Roles), ", "))
 		}

@@ -16,7 +16,7 @@ import (
 // sampleTicket returns a ticket with multi-section markdown content.
 func sampleTicket() smithers.Ticket {
 	return smithers.Ticket{
-		ID: "ticket-001",
+		ID:      "ticket-001",
 		Content: "# Ticket 001\n\n## Summary\n\nThis is the summary.\n\n## Details\n\nSome details here.\n",
 	}
 }

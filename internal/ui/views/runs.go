@@ -956,7 +956,7 @@ func (v *RunsView) View() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 
@@ -964,13 +964,13 @@ func (v *RunsView) View() string {
 	if len(visible) == 0 {
 		query := v.searchInput.Value()
 		if query != "" {
-			b.WriteString(fmt.Sprintf("  No runs matching %q.\n", query))
+			fmt.Fprintf(&b, "  No runs matching %q.\n", query)
 		} else if v.workflowFilter != "" {
-			b.WriteString(fmt.Sprintf("  No runs for workflow %q.\n", v.workflowFilter))
+			fmt.Fprintf(&b, "  No runs for workflow %q.\n", v.workflowFilter)
 		} else if v.dateFilter != dateRangeAll {
-			b.WriteString(fmt.Sprintf("  No runs in %s range.\n", v.dateFilterLabel()))
+			fmt.Fprintf(&b, "  No runs in %s range.\n", v.dateFilterLabel())
 		} else if v.statusFilter != "" {
-			b.WriteString(fmt.Sprintf("  No %s runs found.\n", v.filterLabel()))
+			fmt.Fprintf(&b, "  No %s runs found.\n", v.filterLabel())
 		} else {
 			b.WriteString("  No runs found.\n")
 		}

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	crushlog "github.com/charmbracelet/crush/internal/log"
-	"github.com/charmbracelet/crush/internal/observability"
 	"github.com/charmbracelet/crush/internal/oauth"
+	"github.com/charmbracelet/crush/internal/observability"
 )
 
 const (

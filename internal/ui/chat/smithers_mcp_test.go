@@ -1039,7 +1039,7 @@ func TestSmithersToolName(t *testing.T) {
 	}{
 		{"mcp_smithers_runs_list", "runs_list"},
 		{"mcp_smithers_inspect", "inspect"},
-		{"mcp_smithers_", ""},            // prefix with nothing after it
+		{"mcp_smithers_", ""},                    // prefix with nothing after it
 		{"no_prefix_at_all", "no_prefix_at_all"}, // doesn't start with prefix, returned as-is
 	}
 	for _, tt := range tests {
@@ -1111,7 +1111,7 @@ func TestNodeStatusIcon(t *testing.T) {
 		{"done", "✓"},
 		{"failed", "×"},
 		{"error", "×"},
-		{"pending", "○"},   // default/unknown
+		{"pending", "○"}, // default/unknown
 		{"unknown", "○"},
 	}
 	for _, tt := range tests {

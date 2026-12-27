@@ -484,15 +484,15 @@ func (d *DashboardView) renderOverview(height int) string {
 				failed++
 			}
 		}
-		b.WriteString(fmt.Sprintf("  Runs: %d total", len(d.runs)))
+		fmt.Fprintf(&b, "  Runs: %d total", len(d.runs))
 		if running > 0 {
-			b.WriteString(fmt.Sprintf("  %s", lipgloss.NewStyle().Foreground(t.Green).Render(fmt.Sprintf("● %d running", running))))
+			fmt.Fprintf(&b, "  %s", lipgloss.NewStyle().Foreground(t.Green).Render(fmt.Sprintf("● %d running", running)))
 		}
 		if waiting > 0 {
-			b.WriteString(fmt.Sprintf("  %s", lipgloss.NewStyle().Foreground(t.Warning).Render(fmt.Sprintf("⚠ %d waiting", waiting))))
+			fmt.Fprintf(&b, "  %s", lipgloss.NewStyle().Foreground(t.Warning).Render(fmt.Sprintf("⚠ %d waiting", waiting)))
 		}
 		if failed > 0 {
-			b.WriteString(fmt.Sprintf("  %s", lipgloss.NewStyle().Foreground(t.Error).Render(fmt.Sprintf("✗ %d failed", failed))))
+			fmt.Fprintf(&b, "  %s", lipgloss.NewStyle().Foreground(t.Error).Render(fmt.Sprintf("✗ %d failed", failed)))
 		}
 		b.WriteString("\n")
 	}
@@ -502,7 +502,7 @@ func (d *DashboardView) renderOverview(height int) string {
 	} else if d.wfErr != nil {
 		b.WriteString("  " + t.Subtle.Render("No workflow data") + "\n")
 	} else {
-		b.WriteString(fmt.Sprintf("  Workflows: %d available\n", len(d.workflows)))
+		fmt.Fprintf(&b, "  Workflows: %d available\n", len(d.workflows))
 	}
 
 	if d.approvalsLoading {
@@ -514,10 +514,10 @@ func (d *DashboardView) renderOverview(height int) string {
 		if len(d.approvals) >= 5 {
 			style = style.Foreground(t.Error)
 		}
-		b.WriteString(fmt.Sprintf("  %s\n", style.Render(fmt.Sprintf("⚠ Approvals: %d pending", len(d.approvals)))))
+		fmt.Fprintf(&b, "  %s\n", style.Render(fmt.Sprintf("⚠ Approvals: %d pending", len(d.approvals))))
 		for i, a := range d.approvals {
 			if i >= 3 {
-				b.WriteString(fmt.Sprintf("    ... and %d more\n", len(d.approvals)-3))
+				fmt.Fprintf(&b, "    ... and %d more\n", len(d.approvals)-3)
 				break
 			}
 			gate := a.Gate
@@ -528,7 +528,7 @@ func (d *DashboardView) renderOverview(height int) string {
 			if len(id) > 8 {
 				id = id[:8]
 			}
-			b.WriteString(fmt.Sprintf("    %s %s\n", t.Subtle.Render(id), gate))
+			fmt.Fprintf(&b, "    %s %s\n", t.Subtle.Render(id), gate)
 		}
 	} else {
 		b.WriteString("  Approvals: " + lipgloss.NewStyle().Foreground(t.Green).Render("none pending ✓") + "\n")
@@ -556,7 +556,7 @@ func (d *DashboardView) renderOverview(height int) string {
 					draft++
 				}
 			}
-			b.WriteString(fmt.Sprintf("  Landings: %d total", len(d.landings)))
+			fmt.Fprintf(&b, "  Landings: %d total", len(d.landings))
 			if open > 0 {
 				b.WriteString("  " + jjLandingStateStyle(t, "open").Render(fmt.Sprintf("⬆ %d open", open)))
 			}
@@ -580,7 +580,7 @@ func (d *DashboardView) renderOverview(height int) string {
 					openIssues++
 				}
 			}
-			b.WriteString(fmt.Sprintf("  Issues: %d total", len(d.issues)))
+			fmt.Fprintf(&b, "  Issues: %d total", len(d.issues))
 			if openIssues > 0 {
 				b.WriteString("  " + lipgloss.NewStyle().Foreground(t.Green).Render(fmt.Sprintf("◉ %d open", openIssues)))
 			}
@@ -598,7 +598,7 @@ func (d *DashboardView) renderOverview(height int) string {
 					running++
 				}
 			}
-			b.WriteString(fmt.Sprintf("  Workspaces: %d total", len(d.workspaces)))
+			fmt.Fprintf(&b, "  Workspaces: %d total", len(d.workspaces))
 			if running > 0 {
 				b.WriteString("  " + lipgloss.NewStyle().Foreground(t.Green).Render(fmt.Sprintf("● %d running", running)))
 			}
@@ -644,11 +644,11 @@ func (d *DashboardView) renderRunsSummary(height int) string {
 		if wf == "" {
 			wf = r.WorkflowPath
 		}
-		b.WriteString(fmt.Sprintf("  %s %s  %s\n", status, id, wf))
+		fmt.Fprintf(&b, "  %s %s  %s\n", status, id, wf)
 	}
 
 	if len(d.runs) > limit {
-		b.WriteString(fmt.Sprintf("\n  ... and %d more. Press Enter for full dashboard.\n", len(d.runs)-limit))
+		fmt.Fprintf(&b, "\n  ... and %d more. Press Enter for full dashboard.\n", len(d.runs)-limit)
 	}
 	return b.String()
 }
@@ -682,11 +682,11 @@ func (d *DashboardView) renderWorkflowsSummary(height int) string {
 		if name == "" {
 			name = wf.ID
 		}
-		b.WriteString(fmt.Sprintf("  ⚡ %-25s %s\n", name, t.Subtle.Render(wf.RelativePath)))
+		fmt.Fprintf(&b, "  ⚡ %-25s %s\n", name, t.Subtle.Render(wf.RelativePath))
 	}
 
 	if len(d.workflows) > limit {
-		b.WriteString(fmt.Sprintf("\n  ... and %d more. Press Enter for full list.\n", len(d.workflows)-limit))
+		fmt.Fprintf(&b, "\n  ... and %d more. Press Enter for full list.\n", len(d.workflows)-limit)
 	}
 	return b.String()
 }
@@ -719,14 +719,13 @@ func (d *DashboardView) renderLandingsSummary(height int) string {
 	}
 
 	// Header row
-	b.WriteString(fmt.Sprintf("  %-3s  %-5s  %-40s  %-14s  %-7s  %s\n",
+	fmt.Fprintf(&b, "  %-3s  %-5s  %-40s  %-14s  %-7s  %s\n",
 		t.Subtle.Render(""),
 		t.Subtle.Render("#"),
 		t.Subtle.Render("Title"),
 		t.Subtle.Render("Author"),
 		t.Subtle.Render("Changes"),
-		t.Subtle.Render("Updated"),
-	))
+		t.Subtle.Render("Updated"))
 
 	for i := 0; i < limit; i++ {
 		l := d.landings[i]
@@ -736,12 +735,12 @@ func (d *DashboardView) renderLandingsSummary(height int) string {
 		author := truncateStr(l.Author.Login, 14)
 		changes := fmt.Sprintf("%d", len(l.ChangeIDs))
 		updated := jjRelativeTime(l.UpdatedAt)
-		b.WriteString(fmt.Sprintf("  %-3s  %-5s  %-40s  %-14s  %-7s  %s\n",
-			icon, num, title, author, changes, t.Subtle.Render(updated)))
+		fmt.Fprintf(&b, "  %-3s  %-5s  %-40s  %-14s  %-7s  %s\n",
+			icon, num, title, author, changes, t.Subtle.Render(updated))
 	}
 
 	if len(d.landings) > limit {
-		b.WriteString(fmt.Sprintf("\n  ... and %d more.\n", len(d.landings)-limit))
+		fmt.Fprintf(&b, "\n  ... and %d more.\n", len(d.landings)-limit)
 	}
 	return b.String()
 }
@@ -774,14 +773,13 @@ func (d *DashboardView) renderIssuesSummary(height int) string {
 	}
 
 	// Header row
-	b.WriteString(fmt.Sprintf("  %-3s  %-5s  %-42s  %-14s  %-9s  %s\n",
+	fmt.Fprintf(&b, "  %-3s  %-5s  %-42s  %-14s  %-9s  %s\n",
 		t.Subtle.Render(""),
 		t.Subtle.Render("#"),
 		t.Subtle.Render("Title"),
 		t.Subtle.Render("Author"),
 		t.Subtle.Render("Comments"),
-		t.Subtle.Render("Updated"),
-	))
+		t.Subtle.Render("Updated"))
 
 	for i := 0; i < limit; i++ {
 		iss := d.issues[i]
@@ -791,12 +789,12 @@ func (d *DashboardView) renderIssuesSummary(height int) string {
 		author := truncateStr(iss.Author.Login, 14)
 		comments := fmt.Sprintf("%d", iss.CommentCount)
 		updated := jjRelativeTime(iss.UpdatedAt)
-		b.WriteString(fmt.Sprintf("  %-3s  %-5s  %-42s  %-14s  %-9s  %s\n",
-			icon, num, title, author, comments, t.Subtle.Render(updated)))
+		fmt.Fprintf(&b, "  %-3s  %-5s  %-42s  %-14s  %-9s  %s\n",
+			icon, num, title, author, comments, t.Subtle.Render(updated))
 	}
 
 	if len(d.issues) > limit {
-		b.WriteString(fmt.Sprintf("\n  ... and %d more.\n", len(d.issues)-limit))
+		fmt.Fprintf(&b, "\n  ... and %d more.\n", len(d.issues)-limit)
 	}
 	return b.String()
 }
@@ -829,14 +827,13 @@ func (d *DashboardView) renderWorkspacesSummary(height int) string {
 	}
 
 	// Header row
-	b.WriteString(fmt.Sprintf("  %-3s  %-20s  %-12s  %-14s  %-30s  %s\n",
+	fmt.Fprintf(&b, "  %-3s  %-20s  %-12s  %-14s  %-30s  %s\n",
 		t.Subtle.Render(""),
 		t.Subtle.Render("Name"),
 		t.Subtle.Render("Status"),
 		t.Subtle.Render("Persistence"),
 		t.Subtle.Render("SSH"),
-		t.Subtle.Render("Updated"),
-	))
+		t.Subtle.Render("Updated"))
 
 	for i := 0; i < limit; i++ {
 		w := d.workspaces[i]
@@ -851,12 +848,12 @@ func (d *DashboardView) renderWorkspacesSummary(height int) string {
 			ssh = truncateStr(*w.SSHHost, 30)
 		}
 		updated := jjRelativeTime(w.UpdatedAt)
-		b.WriteString(fmt.Sprintf("  %-3s  %-20s  %-12s  %-14s  %-30s  %s\n",
-			icon, name, w.Status, w.Persistence, ssh, t.Subtle.Render(updated)))
+		fmt.Fprintf(&b, "  %-3s  %-20s  %-12s  %-14s  %-30s  %s\n",
+			icon, name, w.Status, w.Persistence, ssh, t.Subtle.Render(updated))
 	}
 
 	if len(d.workspaces) > limit {
-		b.WriteString(fmt.Sprintf("\n  ... and %d more.\n", len(d.workspaces)-limit))
+		fmt.Fprintf(&b, "\n  ... and %d more.\n", len(d.workspaces)-limit)
 	}
 	return b.String()
 }

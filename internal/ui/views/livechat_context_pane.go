@@ -151,7 +151,7 @@ func (p *LiveChatContextPane) View() string {
 		sb.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("Error:"))
 		sb.WriteString("\n")
 		for _, line := range wrapLineToWidth(errReason, w-2) {
-			sb.WriteString(lipgloss.NewStyle().Faint(true).Render("  "+line))
+			sb.WriteString(lipgloss.NewStyle().Faint(true).Render("  " + line))
 			sb.WriteString("\n")
 		}
 	}

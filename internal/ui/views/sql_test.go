@@ -802,7 +802,7 @@ func TestSQLEditorPane_DownArrowRestoresDraft(t *testing.T) {
 	v.editorPane.query = "draft query"
 	v.editorPane.cursor = len(v.editorPane.query)
 
-	v, _ = sqlPressKey(v, tea.KeyUp) // "SELECT 2"
+	v, _ = sqlPressKey(v, tea.KeyUp)   // "SELECT 2"
 	v, _ = sqlPressKey(v, tea.KeyDown) // back to draft
 	assert.Equal(t, "draft query", v.Query())
 	assert.Equal(t, -1, v.editorPane.historyIndex)

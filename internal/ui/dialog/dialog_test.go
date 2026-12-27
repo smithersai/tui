@@ -133,6 +133,6 @@ type stubDialog struct {
 	id string
 }
 
-func (d *stubDialog) ID() string                                       { return d.id }
-func (d *stubDialog) HandleMsg(msg tea.Msg) Action                     { return nil }
+func (d *stubDialog) ID() string                                        { return d.id }
+func (d *stubDialog) HandleMsg(msg tea.Msg) Action                      { return nil }
 func (d *stubDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor { return nil }

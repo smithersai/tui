@@ -445,7 +445,8 @@ func scanTableColumns(rows interface {
 	Scan(dest ...any) error
 	Err() error
 	Close() error
-}) ([]Column, error) {
+},
+) ([]Column, error) {
 	defer rows.Close()
 	var cols []Column
 	for rows.Next() {

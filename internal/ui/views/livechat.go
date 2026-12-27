@@ -261,7 +261,6 @@ func (v *LiveChatView) rebuildAttemptBlocks() {
 // Update handles all messages for the live chat view.
 func (v *LiveChatView) Update(msg tea.Msg) (View, tea.Cmd) {
 	switch msg := msg.(type) {
-
 	// --- Run metadata ---
 	case liveChatRunLoadedMsg:
 		v.run = msg.run
@@ -1055,9 +1054,7 @@ func renderToolBlock(content string, contentWidth int) []string {
 		prefix := toolStyle.Render("⚙ ")
 		var lines []string
 		for _, rawLine := range strings.Split(prefix+content, "\n") {
-			for _, wrapped := range wrapLineToWidth(rawLine, contentWidth) {
-				lines = append(lines, wrapped)
-			}
+			lines = append(lines, wrapLineToWidth(rawLine, contentWidth)...)
 		}
 		return lines
 	}
@@ -1071,17 +1068,13 @@ func renderToolBlock(content string, contentWidth int) []string {
 	if len(tc.Input) > 0 && string(tc.Input) != "null" {
 		inputCompact := string(tc.Input)
 		inLine := faintStyle.Render("in: ") + inputCompact
-		for _, wrapped := range wrapLineToWidth(inLine, contentWidth) {
-			lines = append(lines, wrapped)
-		}
+		lines = append(lines, wrapLineToWidth(inLine, contentWidth)...)
 	}
 
 	// Output or error lines
 	if tc.Error != "" {
 		errLine := errStyle.Render("err: ") + tc.Error
-		for _, wrapped := range wrapLineToWidth(errLine, contentWidth) {
-			lines = append(lines, wrapped)
-		}
+		lines = append(lines, wrapLineToWidth(errLine, contentWidth)...)
 	} else if tc.Output != "" {
 		outLines := strings.Split(tc.Output, "\n")
 		const maxOutLines = 3
@@ -1098,9 +1091,7 @@ func renderToolBlock(content string, contentWidth int) []string {
 			} else {
 				prefix = "     "
 			}
-			for _, wrapped := range wrapLineToWidth(prefix+ol, contentWidth) {
-				lines = append(lines, wrapped)
-			}
+			lines = append(lines, wrapLineToWidth(prefix+ol, contentWidth)...)
 		}
 		if truncated {
 			lines = append(lines, faintStyle.Render("     …"))

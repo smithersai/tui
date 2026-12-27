@@ -1144,8 +1144,10 @@ func TestLiveChatView_Streaming_DisplayBlocks_ReturnsCurrentAttempt(t *testing.T
 	v.currentAttempt = 1
 	v.attempts = map[int][]smithers.ChatBlock{
 		0: {makeBlock("run-display-attempt", "n1", "assistant", "a0", 100)},
-		1: {makeBlock("run-display-attempt", "n1", "assistant", "a1", 200),
-			makeBlock("run-display-attempt", "n1", "user", "u1", 300)},
+		1: {
+			makeBlock("run-display-attempt", "n1", "assistant", "a1", 200),
+			makeBlock("run-display-attempt", "n1", "user", "u1", 300),
+		},
 	}
 	result := v.displayBlocks()
 	require.Len(t, result, 2, "should return attempt 1's 2 blocks")
@@ -1352,10 +1354,14 @@ func TestLiveChatView_AttemptTracking_ViewRendersCurrentAttemptOnly(t *testing.T
 	v.loadingBlocks = false
 
 	blocks := []smithers.ChatBlock{
-		{RunID: "run-render-attempt", NodeID: "n1", Role: smithers.ChatRoleAssistant,
-			Content: "first-attempt-content", Attempt: 0, TimestampMs: 100},
-		{RunID: "run-render-attempt", NodeID: "n1", Role: smithers.ChatRoleAssistant,
-			Content: "second-attempt-content", Attempt: 1, TimestampMs: 200},
+		{
+			RunID: "run-render-attempt", NodeID: "n1", Role: smithers.ChatRoleAssistant,
+			Content: "first-attempt-content", Attempt: 0, TimestampMs: 100,
+		},
+		{
+			RunID: "run-render-attempt", NodeID: "n1", Role: smithers.ChatRoleAssistant,
+			Content: "second-attempt-content", Attempt: 1, TimestampMs: 200,
+		},
 	}
 	updated, _ := v.Update(liveChatBlocksLoadedMsg{blocks: blocks})
 	lc := updated.(*LiveChatView)
@@ -2091,4 +2097,3 @@ func TestFmtRelativeAge_Zero_ReturnsEmpty(t *testing.T) {
 	result := fmtRelativeAge(0)
 	assert.Equal(t, "", result)
 }
-

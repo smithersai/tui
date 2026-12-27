@@ -590,7 +590,7 @@ func (v *TriggersView) View() string {
 	}
 
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		b.WriteString("  Check that smithers is on PATH.\n")
 		return b.String()
 	}
@@ -669,7 +669,7 @@ func (v *TriggersView) renderList(b *strings.Builder) {
 
 	// Scroll indicator when list is clipped.
 	if len(v.crons) > ps {
-		b.WriteString(fmt.Sprintf("\n  (%d/%d)", v.cursor+1, len(v.crons)))
+		fmt.Fprintf(b, "\n  (%d/%d)", v.cursor+1, len(v.crons))
 	}
 }
 

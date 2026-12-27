@@ -73,8 +73,10 @@ func makeDiff(fromID, toID string, fromNo, toNo, added, removed, changed int) *s
 		RemovedCount: removed,
 		ChangedCount: changed,
 		Entries: []smithers.DiffEntry{
-			{Path: "messages[0].content", Op: "replace",
-				OldValue: "old value", NewValue: "new value"},
+			{
+				Path: "messages[0].content", Op: "replace",
+				OldValue: "old value", NewValue: "new value",
+			},
 		},
 	}
 }
@@ -971,8 +973,10 @@ func TestRenderSnapshotDiff_ReplaceEntry(t *testing.T) {
 		FromID: "a", ToID: "b", FromNo: 3, ToNo: 4,
 		ChangedCount: 1,
 		Entries: []smithers.DiffEntry{
-			{Path: "nodeState.status", Op: "replace",
-				OldValue: "pending", NewValue: "running"},
+			{
+				Path: "nodeState.status", Op: "replace",
+				OldValue: "pending", NewValue: "running",
+			},
 		},
 	}
 	out := renderSnapshotDiff(diff, 3, 4, 80)

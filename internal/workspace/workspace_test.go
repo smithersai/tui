@@ -447,7 +447,6 @@ func TestNewClientWorkspace_CachesWorkspace(t *testing.T) {
 	assert.Equal(t, "/cached/path", cw.WorkingDir())
 }
 
-
 // -- Verify Workspace interface is satisfied for both implementations --
 
 func TestClientWorkspace_ImplementsWorkspace(t *testing.T) {

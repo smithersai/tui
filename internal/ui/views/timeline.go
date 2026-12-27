@@ -282,7 +282,6 @@ func (v *TimelineView) prefetchAdjacentDiff() tea.Cmd {
 // Update handles all messages for the timeline view.
 func (v *TimelineView) Update(msg tea.Msg) (View, tea.Cmd) {
 	switch msg := msg.(type) {
-
 	case timelineLoadedMsg:
 		v.snapshots = msg.snapshots
 		v.loading = false
@@ -535,7 +534,7 @@ func (v *TimelineView) View() string {
 		return b.String()
 	}
 	if v.loadingErr != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.loadingErr))
+		fmt.Fprintf(&b, "  Error: %v\n", v.loadingErr)
 		return b.String()
 	}
 	if len(v.snapshots) == 0 {

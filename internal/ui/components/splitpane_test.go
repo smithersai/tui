@@ -11,10 +11,10 @@ import (
 // --- Mock pane ---
 
 type mockPane struct {
-	initCalled bool
-	updateMsgs []tea.Msg
-	sizeW      int
-	sizeH      int
+	initCalled  bool
+	updateMsgs  []tea.Msg
+	sizeW       int
+	sizeH       int
 	viewContent string
 }
 

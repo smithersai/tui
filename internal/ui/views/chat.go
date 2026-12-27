@@ -383,13 +383,13 @@ func (v *ChatView) View() string {
 
 	if v.launching {
 		b.WriteString("\n")
-		b.WriteString(fmt.Sprintf("  Launching %s...\n", v.launchingName))
+		fmt.Fprintf(&b, "  Launching %s...\n", v.launchingName)
 		b.WriteString("  Smithers TUI will resume when you exit.\n")
 	}
 
 	if v.err != nil {
 		b.WriteString("\n")
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 	}
 
 	return b.String()

@@ -5,17 +5,17 @@ import "time"
 // Snapshot represents a point-in-time capture of a workflow run's state.
 // Maps to snapshot records in smithers/src/db/internal-schema.ts
 type Snapshot struct {
-	ID           string    `json:"id"`
-	RunID        string    `json:"runId"`
-	SnapshotNo   int       `json:"snapshotNo"`   // Ordinal within the run (1-based)
-	NodeID       string    `json:"nodeId"`        // The workflow node active at snapshot time
-	Iteration    int       `json:"iteration"`     // Attempt iteration number
-	Attempt      int       `json:"attempt"`       // Attempt number within iteration
-	Label        string    `json:"label"`         // Human-readable label, e.g. "After tool: bash"
-	CreatedAt    time.Time `json:"createdAt"`
-	StateJSON    string    `json:"stateJson"`     // Serialized run state at this snapshot
-	SizeBytes    int64     `json:"sizeBytes"`     // Storage size of the snapshot
-	ParentID     *string   `json:"parentId"`      // ID of the snapshot this was forked from, if any
+	ID         string    `json:"id"`
+	RunID      string    `json:"runId"`
+	SnapshotNo int       `json:"snapshotNo"` // Ordinal within the run (1-based)
+	NodeID     string    `json:"nodeId"`     // The workflow node active at snapshot time
+	Iteration  int       `json:"iteration"`  // Attempt iteration number
+	Attempt    int       `json:"attempt"`    // Attempt number within iteration
+	Label      string    `json:"label"`      // Human-readable label, e.g. "After tool: bash"
+	CreatedAt  time.Time `json:"createdAt"`
+	StateJSON  string    `json:"stateJson"` // Serialized run state at this snapshot
+	SizeBytes  int64     `json:"sizeBytes"` // Storage size of the snapshot
+	ParentID   *string   `json:"parentId"`  // ID of the snapshot this was forked from, if any
 }
 
 // DiffEntry represents a single change between two snapshots.
@@ -28,14 +28,14 @@ type DiffEntry struct {
 
 // SnapshotDiff holds the computed difference between two snapshots.
 type SnapshotDiff struct {
-	FromID      string      `json:"fromId"`
-	ToID        string      `json:"toId"`
-	FromNo      int         `json:"fromNo"`
-	ToNo        int         `json:"toNo"`
-	Entries     []DiffEntry `json:"entries"`
-	AddedCount  int         `json:"addedCount"`
-	RemovedCount int        `json:"removedCount"`
-	ChangedCount int        `json:"changedCount"`
+	FromID       string      `json:"fromId"`
+	ToID         string      `json:"toId"`
+	FromNo       int         `json:"fromNo"`
+	ToNo         int         `json:"toNo"`
+	Entries      []DiffEntry `json:"entries"`
+	AddedCount   int         `json:"addedCount"`
+	RemovedCount int         `json:"removedCount"`
+	ChangedCount int         `json:"changedCount"`
 }
 
 // ForkOptions configures how a new run is forked from a snapshot.
@@ -70,9 +70,9 @@ type ReplayOptions struct {
 type ForkReplayRun struct {
 	ID           string     `json:"id"`
 	WorkflowPath string     `json:"workflowPath"`
-	Status       string     `json:"status"`       // "active" | "paused" | "completed" | "failed" | "cancelled"
+	Status       string     `json:"status"` // "active" | "paused" | "completed" | "failed" | "cancelled"
 	Label        *string    `json:"label"`
 	StartedAt    time.Time  `json:"startedAt"`
 	FinishedAt   *time.Time `json:"finishedAt"`
-	ForkedFrom   *string    `json:"forkedFrom"`   // Source snapshot ID if this run was forked
+	ForkedFrom   *string    `json:"forkedFrom"` // Source snapshot ID if this run was forked
 }

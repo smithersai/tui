@@ -209,10 +209,10 @@ func TestSplitEnvEntry(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		input    string
-		wantKey  string
-		wantVal  string
-		wantOK   bool
+		input   string
+		wantKey string
+		wantVal string
+		wantOK  bool
 	}{
 		{"KEY=VALUE", "KEY", "VALUE", true},
 		{"KEY=", "KEY", "", true},

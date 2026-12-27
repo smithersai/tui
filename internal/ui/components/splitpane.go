@@ -22,7 +22,7 @@ type Pane interface {
 type FocusSide int
 
 const (
-	FocusLeft  FocusSide = iota
+	FocusLeft FocusSide = iota
 	FocusRight
 )
 

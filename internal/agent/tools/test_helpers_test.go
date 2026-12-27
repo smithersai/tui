@@ -23,9 +23,9 @@ func (m *mockPermissionService) Request(_ context.Context, _ permission.CreatePe
 func (m *mockPermissionService) Grant(_ permission.PermissionRequest)           {}
 func (m *mockPermissionService) Deny(_ permission.PermissionRequest)            {}
 func (m *mockPermissionService) GrantPersistent(_ permission.PermissionRequest) {}
-func (m *mockPermissionService) AutoApproveSession(_ string)                   {}
-func (m *mockPermissionService) SetSkipRequests(_ bool)                        {}
-func (m *mockPermissionService) SkipRequests() bool                            { return false }
+func (m *mockPermissionService) AutoApproveSession(_ string)                    {}
+func (m *mockPermissionService) SetSkipRequests(_ bool)                         {}
+func (m *mockPermissionService) SkipRequests() bool                             { return false }
 func (m *mockPermissionService) SubscribeNotifications(_ context.Context) <-chan pubsub.Event[permission.PermissionNotification] {
 	return make(<-chan pubsub.Event[permission.PermissionNotification])
 }
@@ -42,9 +42,9 @@ func (m *denyPermissionService) Request(_ context.Context, _ permission.CreatePe
 func (m *denyPermissionService) Grant(_ permission.PermissionRequest)           {}
 func (m *denyPermissionService) Deny(_ permission.PermissionRequest)            {}
 func (m *denyPermissionService) GrantPersistent(_ permission.PermissionRequest) {}
-func (m *denyPermissionService) AutoApproveSession(_ string)                   {}
-func (m *denyPermissionService) SetSkipRequests(_ bool)                        {}
-func (m *denyPermissionService) SkipRequests() bool                            { return false }
+func (m *denyPermissionService) AutoApproveSession(_ string)                    {}
+func (m *denyPermissionService) SetSkipRequests(_ bool)                         {}
+func (m *denyPermissionService) SkipRequests() bool                             { return false }
 func (m *denyPermissionService) SubscribeNotifications(_ context.Context) <-chan pubsub.Event[permission.PermissionNotification] {
 	return make(<-chan pubsub.Event[permission.PermissionNotification])
 }

@@ -188,7 +188,7 @@ func (v *ScoresView) View() string {
 		return b.String()
 	}
 	if v.err != nil {
-		b.WriteString(fmt.Sprintf("  Error: %v\n", v.err))
+		fmt.Fprintf(&b, "  Error: %v\n", v.err)
 		return b.String()
 	}
 	if len(v.scores) == 0 && len(v.agg) == 0 {
@@ -265,7 +265,7 @@ func (v *ScoresView) renderSummary() string {
 		mean = sum / float64(total)
 	}
 
-	b.WriteString(fmt.Sprintf("  Evaluations: %d   Mean score: %.2f\n", total, mean))
+	fmt.Fprintf(&b, "  Evaluations: %d   Mean score: %.2f\n", total, mean)
 
 	// Token and cost summary — populated if metrics are available, else placeholder.
 	tokStr := "—"
@@ -287,9 +287,9 @@ func (v *ScoresView) renderSummary() string {
 		durationStr = formatDurationMs(v.latencyMetrics.MeanMs)
 	}
 
-	b.WriteString(fmt.Sprintf("  Tokens: %s   Avg duration: %s   Cache hit rate: %s\n",
-		faint.Render(tokStr), faint.Render(durationStr), faint.Render(cacheStr)))
-	b.WriteString(fmt.Sprintf("  Est. cost: %s\n", faint.Render(costStr)))
+	fmt.Fprintf(&b, "  Tokens: %s   Avg duration: %s   Cache hit rate: %s\n",
+		faint.Render(tokStr), faint.Render(durationStr), faint.Render(cacheStr))
+	fmt.Fprintf(&b, "  Est. cost: %s\n", faint.Render(costStr))
 
 	return b.String()
 }
@@ -382,8 +382,8 @@ func (v *ScoresView) renderRecentScores() string {
 		if len(scorer) > 16 {
 			scorer = scorer[:13] + "..."
 		}
-		b.WriteString(fmt.Sprintf("  %-8s  %-16s  %-16s  %5.2f  %s\n",
-			runID, nodeID, scorer, s.Score, s.Source))
+		fmt.Fprintf(&b, "  %-8s  %-16s  %-16s  %5.2f  %s\n",
+			runID, nodeID, scorer, s.Score, s.Source)
 	}
 
 	return b.String()
@@ -400,7 +400,7 @@ func (v *ScoresView) renderMetricsDetail() string {
 		return b.String()
 	}
 	if v.metricsErr != nil {
-		b.WriteString(fmt.Sprintf("  Error loading metrics: %v\n", v.metricsErr))
+		fmt.Fprintf(&b, "  Error loading metrics: %v\n", v.metricsErr)
 		return b.String()
 	}
 
@@ -417,15 +417,15 @@ func (v *ScoresView) renderMetricsDetail() string {
 		b.WriteString(faint.Render("  No token data available.") + "\n")
 	} else {
 		tm := v.tokenMetrics
-		b.WriteString(fmt.Sprintf("  Total:        %s\n", formatTokenCount(tm.TotalTokens)))
-		b.WriteString(fmt.Sprintf("  Input:        %s\n", formatTokenCount(tm.TotalInputTokens)))
-		b.WriteString(fmt.Sprintf("  Output:       %s\n", formatTokenCount(tm.TotalOutputTokens)))
+		fmt.Fprintf(&b, "  Total:        %s\n", formatTokenCount(tm.TotalTokens))
+		fmt.Fprintf(&b, "  Input:        %s\n", formatTokenCount(tm.TotalInputTokens))
+		fmt.Fprintf(&b, "  Output:       %s\n", formatTokenCount(tm.TotalOutputTokens))
 		if tm.CacheReadTokens > 0 || tm.CacheWriteTokens > 0 {
-			b.WriteString(fmt.Sprintf("  Cache read:   %s\n", formatTokenCount(tm.CacheReadTokens)))
-			b.WriteString(fmt.Sprintf("  Cache write:  %s\n", formatTokenCount(tm.CacheWriteTokens)))
+			fmt.Fprintf(&b, "  Cache read:   %s\n", formatTokenCount(tm.CacheReadTokens))
+			fmt.Fprintf(&b, "  Cache write:  %s\n", formatTokenCount(tm.CacheWriteTokens))
 			if tm.TotalTokens > 0 {
 				hitRate := float64(tm.CacheReadTokens) / float64(tm.TotalTokens) * 100
-				b.WriteString(fmt.Sprintf("  Cache hit %%:  %.1f%%\n", hitRate))
+				fmt.Fprintf(&b, "  Cache hit %%:  %.1f%%\n", hitRate)
 			}
 		}
 		// Per-period breakdown if available.
@@ -434,10 +434,10 @@ func (v *ScoresView) renderMetricsDetail() string {
 			b.WriteString(faint.Render(fmt.Sprintf("  %-30s  %10s  %10s", "Period", "Input", "Output")) + "\n")
 			for _, p := range tm.ByPeriod {
 				label := truncate(p.Label, 30)
-				b.WriteString(fmt.Sprintf("  %-30s  %10s  %10s\n",
+				fmt.Fprintf(&b, "  %-30s  %10s  %10s\n",
 					label,
 					formatTokenCount(p.InputTokens),
-					formatTokenCount(p.OutputTokens)))
+					formatTokenCount(p.OutputTokens))
 			}
 		}
 	}
@@ -449,12 +449,12 @@ func (v *ScoresView) renderMetricsDetail() string {
 		b.WriteString(faint.Render("  No latency data available.") + "\n")
 	} else {
 		lm := v.latencyMetrics
-		b.WriteString(fmt.Sprintf("  Count:   %d nodes\n", lm.Count))
-		b.WriteString(fmt.Sprintf("  Mean:    %s\n", formatDurationMs(lm.MeanMs)))
-		b.WriteString(fmt.Sprintf("  Min:     %s\n", formatDurationMs(lm.MinMs)))
-		b.WriteString(fmt.Sprintf("  P50:     %s\n", formatDurationMs(lm.P50Ms)))
-		b.WriteString(fmt.Sprintf("  P95:     %s\n", formatDurationMs(lm.P95Ms)))
-		b.WriteString(fmt.Sprintf("  Max:     %s\n", formatDurationMs(lm.MaxMs)))
+		fmt.Fprintf(&b, "  Count:   %d nodes\n", lm.Count)
+		fmt.Fprintf(&b, "  Mean:    %s\n", formatDurationMs(lm.MeanMs))
+		fmt.Fprintf(&b, "  Min:     %s\n", formatDurationMs(lm.MinMs))
+		fmt.Fprintf(&b, "  P50:     %s\n", formatDurationMs(lm.P50Ms))
+		fmt.Fprintf(&b, "  P95:     %s\n", formatDurationMs(lm.P95Ms))
+		fmt.Fprintf(&b, "  Max:     %s\n", formatDurationMs(lm.MaxMs))
 	}
 
 	// --- Cost Tracking ---
@@ -464,13 +464,13 @@ func (v *ScoresView) renderMetricsDetail() string {
 		b.WriteString(faint.Render("  No cost data available.") + "\n")
 	} else {
 		cr := v.costReport
-		b.WriteString(fmt.Sprintf("  Total:   $%.6f USD\n", cr.TotalCostUSD))
-		b.WriteString(fmt.Sprintf("  Input:   $%.6f USD\n", cr.InputCostUSD))
-		b.WriteString(fmt.Sprintf("  Output:  $%.6f USD\n", cr.OutputCostUSD))
+		fmt.Fprintf(&b, "  Total:   $%.6f USD\n", cr.TotalCostUSD)
+		fmt.Fprintf(&b, "  Input:   $%.6f USD\n", cr.InputCostUSD)
+		fmt.Fprintf(&b, "  Output:  $%.6f USD\n", cr.OutputCostUSD)
 		if cr.RunCount > 0 {
-			b.WriteString(fmt.Sprintf("  Runs:    %d\n", cr.RunCount))
+			fmt.Fprintf(&b, "  Runs:    %d\n", cr.RunCount)
 			perRun := cr.TotalCostUSD / float64(cr.RunCount)
-			b.WriteString(fmt.Sprintf("  Per run: $%.6f USD\n", perRun))
+			fmt.Fprintf(&b, "  Per run: $%.6f USD\n", perRun)
 		}
 		// Per-period cost breakdown if available.
 		if len(cr.ByPeriod) > 0 {
@@ -478,8 +478,8 @@ func (v *ScoresView) renderMetricsDetail() string {
 			b.WriteString(faint.Render(fmt.Sprintf("  %-20s  %12s  %6s", "Period", "Total", "Runs")) + "\n")
 			for _, p := range cr.ByPeriod {
 				label := truncate(p.Label, 20)
-				b.WriteString(fmt.Sprintf("  %-20s  $%11.6f  %6d\n",
-					label, p.TotalCostUSD, p.RunCount))
+				fmt.Fprintf(&b, "  %-20s  $%11.6f  %6d\n",
+					label, p.TotalCostUSD, p.RunCount)
 			}
 		}
 	}
@@ -521,12 +521,12 @@ func (v *ScoresView) renderDailyWeeklySummary() string {
 			}
 		}
 
-		b.WriteString(fmt.Sprintf("  Daily cost (today):   $%.6f USD\n", dailyCost))
-		b.WriteString(fmt.Sprintf("  Weekly cost (7d):     $%.6f USD  (%d runs)\n", weeklyCost, weeklyRuns))
+		fmt.Fprintf(&b, "  Daily cost (today):   $%.6f USD\n", dailyCost)
+		fmt.Fprintf(&b, "  Weekly cost (7d):     $%.6f USD  (%d runs)\n", weeklyCost, weeklyRuns)
 	} else if v.costReport != nil {
 		// No per-period data — show aggregate total.
-		b.WriteString(fmt.Sprintf("  Aggregate total:      $%.6f USD  (%d runs)\n",
-			v.costReport.TotalCostUSD, v.costReport.RunCount))
+		fmt.Fprintf(&b, "  Aggregate total:      $%.6f USD  (%d runs)\n",
+			v.costReport.TotalCostUSD, v.costReport.RunCount)
 		b.WriteString(faint.Render("  Per-period breakdown not available.") + "\n")
 	} else {
 		b.WriteString(faint.Render("  No summary data available.") + "\n")

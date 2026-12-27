@@ -137,24 +137,24 @@ func (v *NodeInspectView) renderNodeDetail() string {
 	}
 
 	b.WriteString(titleStyle.Render("Node") + "\n")
-	b.WriteString(fmt.Sprintf("  %s  %s\n", glyphStyle.Render(glyph), label))
+	fmt.Fprintf(&b, "  %s  %s\n", glyphStyle.Render(glyph), label)
 	b.WriteString(labelStyle.Render(fmt.Sprintf("  ID: %s\n", task.NodeID)))
 	b.WriteString("\n")
 
 	b.WriteString(titleStyle.Render("State") + "\n")
-	b.WriteString(fmt.Sprintf("  %s\n", glyphStyle.Render(string(task.State))))
+	fmt.Fprintf(&b, "  %s\n", glyphStyle.Render(string(task.State)))
 	b.WriteString("\n")
 
 	if task.LastAttempt != nil && *task.LastAttempt > 0 {
 		b.WriteString(titleStyle.Render("Attempt") + "\n")
-		b.WriteString(fmt.Sprintf("  #%d\n", *task.LastAttempt))
+		fmt.Fprintf(&b, "  #%d\n", *task.LastAttempt)
 		b.WriteString("\n")
 	}
 
 	if task.UpdatedAtMs != nil {
 		elapsed := time.Since(time.UnixMilli(*task.UpdatedAtMs)).Round(time.Second)
 		b.WriteString(titleStyle.Render("Last Updated") + "\n")
-		b.WriteString(fmt.Sprintf("  %s ago\n", elapsed.String()))
+		fmt.Fprintf(&b, "  %s ago\n", elapsed.String())
 		b.WriteString("\n")
 	}
 
