@@ -2,6 +2,7 @@ package notification
 
 import (
 	"log/slog"
+	"sync"
 
 	"github.com/gen2brain/beeep"
 )
@@ -15,9 +16,14 @@ type NativeBackend struct {
 	notifyFunc func(title, message string, icon any) error
 }
 
+// Beeep shares its application name across all native backends.
+var configureBeeep = sync.OnceFunc(func() {
+	beeep.AppName = "Codeplane"
+})
+
 // NewNativeBackend creates a new native notification backend.
 func NewNativeBackend(icon any) *NativeBackend {
-	beeep.AppName = "Codeplane"
+	configureBeeep()
 	return &NativeBackend{
 		icon:       icon,
 		notifyFunc: beeep.Notify,
