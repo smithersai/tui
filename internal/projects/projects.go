@@ -32,6 +32,9 @@ var mu sync.Mutex
 // projectsFilePath returns the path to the projects.json file.
 func projectsFilePath() string {
 	primary := filepath.Join(filepath.Dir(config.GlobalConfigData()), projectsFileName)
+	if hasExplicitDataDir() {
+		return primary
+	}
 	legacy := legacyProjectsFilePath()
 	if _, err := os.Stat(primary); err == nil {
 		return primary
@@ -42,12 +45,15 @@ func projectsFilePath() string {
 	return primary
 }
 
+// hasExplicitDataDir reports whether the caller chose the data directory. The
+// legacy file in the home directory must not be read or changed in that case.
+func hasExplicitDataDir() bool {
+	return os.Getenv("CODEPLANE_GLOBAL_DATA") != "" ||
+		os.Getenv("SMITHERS_TUI_GLOBAL_DATA") != "" ||
+		os.Getenv("CRUSH_GLOBAL_DATA") != ""
+}
+
 func legacyProjectsFilePath() string {
-	if legacyData := os.Getenv("CRUSH_GLOBAL_DATA"); legacyData != "" &&
-		os.Getenv("SMITHERS_TUI_GLOBAL_DATA") == "" &&
-		os.Getenv("CODEPLANE_GLOBAL_DATA") == "" {
-		return filepath.Join(legacyData, projectsFileName)
-	}
 	if xdgDataHome := os.Getenv("XDG_DATA_HOME"); xdgDataHome != "" {
 		return filepath.Join(xdgDataHome, "crush", projectsFileName)
 	}
@@ -96,7 +102,26 @@ func Save(list *ProjectList) error {
 		return err
 	}
 
-	return os.WriteFile(path, data, 0o600)
+	return replaceFile(path, data)
+}
+
+// replaceFile writes data to a temporary file and renames it over path, so two
+// running instances never interleave their writes. The new file has mode 0600.
+func replaceFile(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+projectsFileName+"-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // Register adds or updates a project in the list.

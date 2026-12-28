@@ -141,6 +141,53 @@ func TestProjectsFilePathFallsBackToLegacyFile(t *testing.T) {
 	require.Equal(t, legacyPath, projectsFilePath())
 }
 
+func TestExplicitDataDirIgnoresLegacyFile(t *testing.T) {
+	for _, name := range []string{"CODEPLANE_GLOBAL_DATA", "SMITHERS_TUI_GLOBAL_DATA", "CRUSH_GLOBAL_DATA"} {
+		t.Run(name, func(t *testing.T) {
+			tmpDir := t.TempDir()
+			t.Setenv("XDG_DATA_HOME", tmpDir)
+			t.Setenv("CODEPLANE_GLOBAL_DATA", "")
+			t.Setenv("SMITHERS_TUI_GLOBAL_DATA", "")
+			t.Setenv("CRUSH_GLOBAL_DATA", "")
+			t.Setenv(name, filepath.Join(tmpDir, "explicit"))
+
+			legacyPath := filepath.Join(tmpDir, "crush", "projects.json")
+			require.NoError(t, os.MkdirAll(filepath.Dir(legacyPath), 0o755))
+			require.NoError(t, os.WriteFile(legacyPath, []byte(`{"projects":[]}`), 0o644))
+
+			require.NoError(t, Register("/home/user/project", "/home/user/project/.codeplane"))
+
+			legacy, err := os.ReadFile(legacyPath)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"projects":[]}`, string(legacy))
+			require.FileExists(t, filepath.Join(tmpDir, "explicit", "projects.json"))
+		})
+	}
+}
+
+func TestSaveReplacesFileInsteadOfRewritingIt(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CODEPLANE_GLOBAL_DATA", dir)
+
+	require.NoError(t, Register("/home/user/project1", "/home/user/project1/.codeplane"))
+	path := filepath.Join(dir, "projects.json")
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	// A link keeps the old file reachable. An in-place write would change it.
+	old := filepath.Join(dir, "old.json")
+	require.NoError(t, os.Link(path, old))
+	require.NoError(t, Register("/home/user/project2", "/home/user/project2/.codeplane"))
+
+	after, err := os.ReadFile(old)
+	require.NoError(t, err)
+	require.Equal(t, string(before), string(after))
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Len(t, entries, 2, "no temporary file may remain")
+}
+
 func TestRegisterWithParentDataDir(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", tmpDir)

@@ -78,6 +78,9 @@ func launchTUIWithOptions(t *testing.T, opts tuiLaunchOptions) *TUITestInstance 
 		"COLORTERM": "truecolor",
 		"LANG":      "en_US.UTF-8",
 	})
+	// An installed jjhub adds dashboard tabs. Tests that need it supply a
+	// fake through pathPrefixes.
+	env = hideHostTool(env, "jjhub")
 	if len(opts.pathPrefixes) > 0 {
 		env = prependEnvPath(env, opts.pathPrefixes...)
 	}
@@ -397,6 +400,26 @@ func mergeEnv(base []string, overrides map[string]string) []string {
 		merged = append(merged, key+"="+value)
 	}
 	return merged
+}
+
+// hideHostTool removes every PATH directory that contains the named tool.
+func hideHostTool(env []string, tool string) []string {
+	kept := make([]string, 0, len(env))
+	for _, entry := range env {
+		value, ok := strings.CutPrefix(entry, "PATH=")
+		if !ok {
+			kept = append(kept, entry)
+			continue
+		}
+		var dirs []string
+		for _, dir := range filepath.SplitList(value) {
+			if _, err := os.Stat(filepath.Join(dir, tool)); err != nil {
+				dirs = append(dirs, dir)
+			}
+		}
+		kept = append(kept, "PATH="+strings.Join(dirs, string(os.PathListSeparator)))
+	}
+	return kept
 }
 
 func prependEnvPath(env []string, prefixes ...string) []string {
