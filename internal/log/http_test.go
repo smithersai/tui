@@ -118,8 +118,12 @@ func TestHTTPTransportErrorOmittedFromLogs(t *testing.T) {
 	}), 0)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.test/canary", nil)
 	require.NoError(t, err)
-	_, err = client.Do(req)
+	resp, err := client.Do(req)
+	if resp != nil && resp.Body != nil {
+		defer resp.Body.Close()
+	}
 	require.ErrorIs(t, err, transportErr)
+	require.Nil(t, resp)
 	require.Contains(t, logs.String(), "HTTP request failed")
 	require.NotContains(t, logs.String(), "canary")
 }

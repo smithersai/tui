@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -63,7 +64,9 @@ func TestRunWorkspaceAttach_MissingSSHHost(t *testing.T) {
 
 	attrs := requireWorkspaceAttachSpanAttrs(t, "attach", "error")
 	require.Equal(t, "ws-nohost", attrs["codeplane.workspace.id"])
-	require.Equal(t, jjhub.ErrWorkspaceSSHUnavailable.Error(), attrs["codeplane.error"])
+	require.Equal(t, "cli", attrs["codeplane.workspace.source"])
+	require.Equal(t, "[REDACTED]", attrs["codeplane.error"])
+	require.NotContains(t, fmt.Sprint(observability.RecentSpans(20)), jjhub.ErrWorkspaceSSHUnavailable.Error())
 }
 
 func configureWorkspaceAttachObservability(t *testing.T) {

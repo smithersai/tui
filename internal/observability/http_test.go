@@ -145,8 +145,12 @@ func TestHTTPTelemetryBoundsUntrustedInputs(t *testing.T) {
 	}
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1:8080/canary-error", nil)
 	require.NoError(t, err)
-	_, err = rt.RoundTrip(req)
+	resp, err := rt.RoundTrip(req)
+	if resp != nil && resp.Body != nil {
+		defer resp.Body.Close()
+	}
 	require.ErrorIs(t, err, transportErr)
+	require.Nil(t, resp)
 	spans := RecentSpans(100)
 	require.Len(t, spans, count*2+1)
 	require.Equal(t, "Error", RecentSpans(1)[0].StatusCode)
@@ -175,7 +179,10 @@ func TestClientPanicPropagatesWithoutExportingItsContents(t *testing.T) {
 		panic("private transport panic")
 	})}
 	require.PanicsWithValue(t, "private transport panic", func() {
-		_, _ = rt.RoundTrip(httptest.NewRequest(http.MethodGet, "/", nil))
+		resp, _ := rt.RoundTrip(httptest.NewRequest(http.MethodGet, "/", nil))
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
 	})
 	require.Len(t, recorder.Ended(), 1)
 	span := recorder.Ended()[0]

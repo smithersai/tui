@@ -558,7 +558,7 @@ func Configure(ctx context.Context, cfg Config) error {
 	}
 
 	if cfg.EnableHTTPServer && cfg.DebugServerAddr != "" {
-		server, err := startDebugServer(st)
+		server, err := startDebugServer(ctx, st)
 		if err != nil {
 			_ = tp.Shutdown(ctx)
 			return err
@@ -658,7 +658,7 @@ func RecentSpans(limit int) []spanRecord {
 	return st.exporter.Snapshot(limit)
 }
 
-func startDebugServer(st *state) (*http.Server, error) {
+func startDebugServer(ctx context.Context, st *state) (*http.Server, error) {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.HandlerFor(st.metrics.registry, promhttp.HandlerOpts{}))
 	mux.Handle("/debug/vars", expvar.Handler())
@@ -678,7 +678,7 @@ func startDebugServer(st *state) (*http.Server, error) {
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 
-	listener, err := net.Listen("tcp", st.cfg.DebugServerAddr)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", st.cfg.DebugServerAddr)
 	if err != nil {
 		return nil, fmt.Errorf("listen on observability address %s: %w", st.cfg.DebugServerAddr, err)
 	}

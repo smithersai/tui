@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -76,11 +77,14 @@ func TestRecordServerAutostart_RecordsSuccess(t *testing.T) {
 func TestRecordServerAutostart_RecordsError(t *testing.T) {
 	configureRootObservability(t)
 
-	recordServerAutostart("unix", "/tmp/codeplane.sock", 100*time.Millisecond, errors.New("spawn failed"))
+	err := errors.New("spawn failed")
+	recordServerAutostart("unix", "/tmp/codeplane.sock", 100*time.Millisecond, err)
 
 	attrs := requireStartupSpanAttrs(t, "server_autostart", "unix", "error")
 	require.Equal(t, "/tmp/codeplane.sock", attrs["codeplane.server.host"])
-	require.Equal(t, "spawn failed", attrs["codeplane.error"])
+	require.EqualValues(t, 100, attrs["codeplane.duration_ms"])
+	require.Equal(t, "[REDACTED]", attrs["codeplane.error"])
+	require.NotContains(t, fmt.Sprint(observability.RecentSpans(20)), err.Error())
 }
 
 func TestRecordServerRestart_RecordsObservability(t *testing.T) {

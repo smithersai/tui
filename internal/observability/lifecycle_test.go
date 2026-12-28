@@ -60,7 +60,7 @@ func TestShutdownPreservesAppShutdownResult(t *testing.T) {
 }
 
 func TestConfigureDebugServerBindFailureAndRetry(t *testing.T) {
-	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	occupied, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, occupied.Close()) })
 	t.Cleanup(func() { require.NoError(t, Shutdown(context.Background())) })
@@ -78,7 +78,9 @@ func TestConfigureDebugServerBindFailureAndRetry(t *testing.T) {
 	require.NoError(t, Configure(t.Context(), cfg))
 	addr := Snapshot()["debug_server_addr"].(string)
 	client := http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get("http://" + addr + "/debug/observability")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/debug/observability", nil)
+	require.NoError(t, err)
+	resp, err := client.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
