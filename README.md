@@ -4,13 +4,26 @@
 
 ## Installation
 
+Install Go 1.26.1 or later. From the root of this checkout, build Codeplane
+and check the command list. You can run this check without an API key.
+
+```sh
+go build -o ./bin/codeplane .
+./bin/codeplane --help
+```
+
+The help output should list `tui` under the available Codeplane commands.
+
 ## Getting Started
 
-The quickest way to get started is to grab an API key for your preferred
-provider such as Anthropic, OpenAI, Groq, OpenRouter, or Vercel AI Gateway and just start
-Codeplane. You'll be prompted to enter your API key.
+Start the terminal UI from the same directory.
 
-That said, you can also set environment variables for preferred providers.
+```sh
+./bin/codeplane tui
+```
+
+Choose your provider and enter its API key when prompted. You can also set
+the corresponding environment variable before starting Codeplane.
 
 | Environment Variable        | Provider                                           |
 | --------------------------- | -------------------------------------------------- |
