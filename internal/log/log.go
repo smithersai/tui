@@ -81,13 +81,12 @@ func RecoverPanic(ctx context.Context, name string, cleanup func()) {
 			cleanup()
 		}
 
-		panicErr := fmt.Errorf("panic: %v", r)
+		panicErr := fmt.Errorf("panic in %s", name)
 		span := trace.SpanFromContext(ctx)
 		if span.SpanContext().IsValid() {
 			span.AddEvent("panic",
 				trace.WithAttributes(
 					attribute.String("panic.name", name),
-					attribute.String("panic.value", fmt.Sprint(r)),
 				),
 			)
 			observability.RecordError(span, panicErr)
@@ -97,26 +96,23 @@ func RecoverPanic(ctx context.Context, name string, cleanup func()) {
 		if spanCtx := trace.SpanContextFromContext(ctx); spanCtx.IsValid() {
 			traceID = spanCtx.TraceID().String()
 		}
-		event.Error(r, "panic", true,
+		event.Error(panicErr, "panic", true,
 			"name", name,
 			"request_id", observability.RequestIDFromContext(ctx),
 			"trace_id", traceID,
 		)
 		observability.LogAttrs(ctx, slog.LevelError, "Recovered panic",
 			slog.String("name", name),
-			slog.Any("panic", r),
 		)
 
 		// Create a timestamped panic log file
 		timestamp := time.Now().Format("20060102-150405")
-		filename := fmt.Sprintf("crush-panic-%s-%s.log", name, timestamp)
-
-		file, err := os.Create(filename)
+		file, err := os.CreateTemp(".", fmt.Sprintf("crush-panic-%s-%s-*.log", name, timestamp))
 		if err == nil {
 			defer file.Close()
 
 			// Write panic information and stack trace
-			fmt.Fprintf(file, "Panic in %s: %v\n\n", name, r)
+			fmt.Fprintf(file, "Panic in %s\n\n", name)
 			fmt.Fprintf(file, "Time: %s\n\n", time.Now().Format(time.RFC3339))
 			fmt.Fprintf(file, "Request ID: %s\n", observability.RequestIDFromContext(ctx))
 			if spanCtx := trace.SpanContextFromContext(ctx); spanCtx.IsValid() {
@@ -130,7 +126,7 @@ func RecoverPanic(ctx context.Context, name string, cleanup func()) {
 			fmt.Fprintf(file, "Stack Trace:\n%s\n", debug.Stack())
 			observability.LogAttrs(ctx, slog.LevelError, "Panic log written",
 				slog.String("name", name),
-				slog.String("file", filepath.Clean(filename)),
+				slog.String("file", filepath.Clean(file.Name())),
 			)
 		} else {
 			observability.LogAttrs(ctx, slog.LevelError, "Failed to write panic log",

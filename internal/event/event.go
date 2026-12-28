@@ -1,7 +1,6 @@
 package event
 
 import (
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -54,7 +53,7 @@ func Init() {
 		ShutdownTimeout: 500 * time.Millisecond,
 	})
 	if err != nil {
-		slog.Error("Failed to initialize PostHog client", "error", err)
+		slog.Error("Failed to initialize PostHog client", "error_type", reflect.TypeOf(err).String())
 	}
 	client = c
 	distinctId = getDistinctId()
@@ -70,10 +69,10 @@ func Alias(userID string) {
 		DistinctId: distinctId,
 		Alias:      userID,
 	}); err != nil {
-		slog.Error("Failed to enqueue PostHog alias event", "error", err)
+		slog.Error("Failed to enqueue PostHog alias event", "error_type", reflect.TypeOf(err).String())
 		return
 	}
-	slog.Info("Aliased in PostHog", "machine_id", distinctId, "user_id", userID)
+	slog.Info("Aliased in PostHog")
 }
 
 // send logs an event to PostHog with the given event name and properties.
@@ -87,24 +86,31 @@ func send(event string, props ...any) {
 		Properties: pairsToProps(props...).Merge(baseProps),
 	})
 	if err != nil {
-		slog.Error("Failed to enqueue PostHog event", "event", event, "props", props, "error", err)
+		slog.Error("Failed to enqueue PostHog event", "event", event, "error_type", reflect.TypeOf(err).String())
 		return
 	}
 }
 
-// Error logs an error event to PostHog with the error type and message.
-func Error(errToLog any, props ...any) {
+// Error groups exceptions by Go type and call site. Error text can contain user data.
+func Error(errToLog any, _ ...any) {
 	if client == nil || distinctId == "" || errToLog == nil {
 		return
 	}
-	posthogErr := client.Enqueue(posthog.NewDefaultException(
+	exception := posthog.NewDefaultException(
 		time.Now(),
 		distinctId,
 		reflect.TypeOf(errToLog).String(),
-		fmt.Sprintf("%v", errToLog),
-	))
-	if posthogErr != nil {
-		slog.Error("Failed to enqueue PostHog error", "err", errToLog, "props", props, "posthogErr", posthogErr)
+		"Application error",
+	)
+	for _, item := range exception.ExceptionList {
+		if stack := item.Stacktrace; stack != nil {
+			for i, frame := range stack.Frames {
+				stack.Frames[i].Filename = filepath.Base(frame.Filename)
+			}
+		}
+	}
+	if posthogErr := client.Enqueue(exception); posthogErr != nil {
+		slog.Error("Failed to enqueue PostHog error", "error_type", reflect.TypeOf(posthogErr).String())
 		return
 	}
 }
@@ -114,7 +120,7 @@ func Flush() {
 		return
 	}
 	if err := client.Close(); err != nil {
-		slog.Error("Failed to flush PostHog events", "error", err)
+		slog.Error("Failed to flush PostHog events", "error_type", reflect.TypeOf(err).String())
 	}
 }
 
@@ -122,14 +128,14 @@ func pairsToProps(props ...any) posthog.Properties {
 	p := posthog.NewProperties()
 
 	if !isEven(len(props)) {
-		slog.Error("Event properties must be provided as key-value pairs", "props", props)
+		slog.Error("Event properties must be provided as key-value pairs")
 		return p
 	}
 
 	for i := 0; i < len(props); i += 2 {
 		key, ok := props[i].(string)
 		if !ok {
-			slog.Error("Event property key must be a string", "key", props[i], "index", i)
+			slog.Error("Event property key must be a string", "index", i)
 			continue
 		}
 		value := props[i+1]

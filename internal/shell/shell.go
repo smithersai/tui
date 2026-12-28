@@ -275,7 +275,6 @@ func (s *Shell) execCommon(ctx context.Context, command string, stdout, stderr i
 	ctx = observability.WithComponent(ctx, "shell")
 	ctx, span := observability.StartSpan(ctx, "shell.exec")
 	span.SetAttributes(
-		attribute.String("shell.cwd", s.cwd),
 		attribute.Int("shell.command_length", len(command)),
 	)
 	start := time.Now()
@@ -293,13 +292,12 @@ func (s *Shell) execCommon(ctx context.Context, command string, stdout, stderr i
 		span.End()
 		observability.RecordShellCommand(time.Since(start), err)
 		observability.LogAttrs(ctx, slog.LevelDebug, "Shell command finished",
-			slog.String("command", command),
-			slog.String("cwd", s.cwd),
+			slog.Int("command_length", len(command)),
 			slog.Int("exit_code", ExitCode(err)),
 			slog.Duration("duration", time.Since(start)),
-			slog.Any("error", err),
+			slog.Bool("failed", err != nil),
 		)
-		s.logger.InfoPersist("command finished", "command", command, "err", err)
+		s.logger.InfoPersist("command finished", "command_length", len(command), "exit_code", ExitCode(err), "failed", err != nil)
 	}()
 
 	line, err := syntax.NewParser().Parse(strings.NewReader(command), "")

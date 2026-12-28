@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,7 +54,7 @@ type Config struct {
 	DebugServerAddr  string
 	EnableHTTPServer bool
 	TraceBufferSize  int
-	TraceSampleRatio float64
+	TraceSampleRatio float64 // Defaults to 1 in the CLI. Zero skips root traces.
 	OTLPEndpoint     string
 	OTLPHeaders      map[string]string
 	OTLPInsecure     bool
@@ -184,15 +185,12 @@ type metrics struct {
 	workItemPromotionsTotal    *prometheus.CounterVec
 	workItemPromotionDuration  *prometheus.HistogramVec
 	pubsubEventsTotal          *prometheus.CounterVec
-	pubsubSubscribers          *prometheus.GaugeVec
 	sseEventsTotal             *prometheus.CounterVec
 	sseConnections             *prometheus.GaugeVec
 	sseDuration                *prometheus.HistogramVec
 	backgroundJobsTotal        *prometheus.CounterVec
 	backgroundJobDuration      *prometheus.HistogramVec
 	backgroundTrackedJobs      prometheus.Gauge
-	permissionBacklog          prometheus.Gauge
-	permissionActive           prometheus.Gauge
 	permissionQueueDelay       *prometheus.HistogramVec
 	workspaceLifecycleTotal    *prometheus.CounterVec
 	workspaceLifecycleDuration *prometheus.HistogramVec
@@ -207,6 +205,23 @@ type metrics struct {
 	backgroundJobs             prometheus.Gauge
 	activeWorkspaces           prometheus.Gauge
 }
+
+// Subscribers and permission requests can outlive an observability registry.
+// Share their gauges across configurations so each release balances its start.
+var (
+	pubsubSubscribers = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "codeplane_pubsub_subscribers",
+		Help: "Current number of pubsub subscribers by broker.",
+	}, []string{"broker"})
+	permissionBacklog = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "codeplane_permission_backlog",
+		Help: "Current number of pending permission requests awaiting resolution.",
+	})
+	permissionActive = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "codeplane_permission_active_requests",
+		Help: "Current number of permission requests actively blocking execution.",
+	})
+)
 
 func newMetrics() *metrics {
 	registry := prometheus.NewRegistry()
@@ -336,10 +351,6 @@ func newMetrics() *metrics {
 			Name: "codeplane_pubsub_events_total",
 			Help: "Pubsub events and fanout outcomes by broker.",
 		}, []string{"broker", "event_type", "result"}),
-		pubsubSubscribers: prometheus.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "codeplane_pubsub_subscribers",
-			Help: "Current number of pubsub subscribers by broker.",
-		}, []string{"broker"}),
 		sseEventsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "codeplane_sse_events_total",
 			Help: "Total number of SSE stream events and failures by stream.",
@@ -365,14 +376,6 @@ func newMetrics() *metrics {
 		backgroundTrackedJobs: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "codeplane_background_jobs_tracked",
 			Help: "Current number of background jobs tracked by the manager.",
-		}),
-		permissionBacklog: prometheus.NewGauge(prometheus.GaugeOpts{
-			Name: "codeplane_permission_backlog",
-			Help: "Current number of pending permission requests awaiting resolution.",
-		}),
-		permissionActive: prometheus.NewGauge(prometheus.GaugeOpts{
-			Name: "codeplane_permission_active_requests",
-			Help: "Current number of permission requests actively blocking execution.",
 		}),
 		permissionQueueDelay: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name:    "codeplane_permission_queue_delay_seconds",
@@ -460,15 +463,15 @@ func newMetrics() *metrics {
 		m.workItemPromotionsTotal,
 		m.workItemPromotionDuration,
 		m.pubsubEventsTotal,
-		m.pubsubSubscribers,
+		pubsubSubscribers,
 		m.sseEventsTotal,
 		m.sseConnections,
 		m.sseDuration,
 		m.backgroundJobsTotal,
 		m.backgroundJobDuration,
 		m.backgroundTrackedJobs,
-		m.permissionBacklog,
-		m.permissionActive,
+		permissionBacklog,
+		permissionActive,
 		m.permissionQueueDelay,
 		m.workspaceLifecycleTotal,
 		m.workspaceLifecycleDuration,
@@ -545,8 +548,6 @@ func Configure(ctx context.Context, cfg Config) error {
 	}
 
 	tp := sdktrace.NewTracerProvider(tpOptions...)
-	otel.SetTracerProvider(tp)
-	otel.SetTextMapPropagator(propagation.TraceContext{})
 
 	st := &state{
 		cfg:       cfg,
@@ -571,11 +572,13 @@ func Configure(ctx context.Context, cfg Config) error {
 		}))
 	})
 
+	otel.SetTracerProvider(tp)
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 	current = st
 	metrics.appStartTotal.Inc()
 	slog.Info("Observability configured",
 		"mode", cfg.Mode,
-		"debug_server", cfg.DebugServerAddr,
+		"debug_server", st.cfg.DebugServerAddr,
 		"otlp_enabled", cfg.OTLPEndpoint != "",
 		"trace_buffer_size", cfg.TraceBufferSize,
 		"trace_sample_ratio", cfg.TraceSampleRatio,
@@ -592,8 +595,6 @@ func Shutdown(ctx context.Context) error {
 	if st == nil {
 		return nil
 	}
-
-	st.metrics.appShutdownTotal.WithLabelValues("ok").Inc()
 
 	var errs []error
 	if st.debugServer != nil {
@@ -677,6 +678,11 @@ func startDebugServer(st *state) (*http.Server, error) {
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 
+	listener, err := net.Listen("tcp", st.cfg.DebugServerAddr)
+	if err != nil {
+		return nil, fmt.Errorf("listen on observability address %s: %w", st.cfg.DebugServerAddr, err)
+	}
+	st.cfg.DebugServerAddr = listener.Addr().String()
 	server := &http.Server{
 		Addr:              st.cfg.DebugServerAddr,
 		Handler:           mux,
@@ -692,7 +698,7 @@ func startDebugServer(st *state) (*http.Server, error) {
 			slog.String("addr", st.cfg.DebugServerAddr),
 			slog.Bool("loopback_only", isLoopbackAddress(st.cfg.DebugServerAddr)),
 		)
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			LogAttrs(context.Background(), slog.LevelError, "Observability server failed",
 				slog.String("addr", st.cfg.DebugServerAddr),
 				slog.Any("error", err),
@@ -724,9 +730,6 @@ func normalizeConfig(cfg Config) Config {
 	if cfg.TraceSampleRatio > 1 {
 		cfg.TraceSampleRatio = 1
 	}
-	if cfg.TraceSampleRatio == 0 {
-		cfg.TraceSampleRatio = 1
-	}
 	if cfg.OTLPHeaders == nil {
 		cfg.OTLPHeaders = map[string]string{}
 	}
@@ -746,15 +749,52 @@ func Tracer(name string) trace.Tracer {
 }
 
 func StartSpan(ctx context.Context, name string, attrs ...attribute.KeyValue) (context.Context, trace.Span) {
+	// Scrub before the SDK fans out to both memory and OTLP exporters.
+	attrs = slices.Clone(attrs)
+	for i, attr := range attrs {
+		attrs[i] = sanitizeAttribute(attr)
+	}
 	return Tracer(tracerName).Start(ctx, name, trace.WithAttributes(attrs...))
+}
+
+// EndSpan is safe to defer. Deferring the SDK End method directly lets the SDK
+// record a panic value as exception.message before it rethrows the panic.
+func EndSpan(span trace.Span) {
+	if recovered := recover(); recovered != nil {
+		span.SetStatus(codes.Error, "panic")
+		span.AddEvent("exception", trace.WithAttributes(attribute.String("exception.type", "panic")))
+		span.End()
+		panic(recovered)
+	}
+	span.End()
+}
+
+// ErrorType returns a stable diagnostic category without formatting the error.
+func ErrorType(err error) string {
+	kind := "error"
+	var networkError net.Error
+	switch {
+	case errors.Is(err, context.Canceled):
+		kind = "canceled"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &networkError) && networkError.Timeout():
+		kind = "timeout"
+	case errors.Is(err, os.ErrPermission):
+		kind = "permission_denied"
+	case errors.Is(err, os.ErrNotExist):
+		kind = "not_found"
+	}
+	return kind
 }
 
 func RecordError(span trace.Span, err error) {
 	if err == nil || span == nil {
 		return
 	}
-	span.RecordError(err)
-	span.SetStatus(codes.Error, err.Error())
+	// SDK RecordError copies the raw message into the exception event.
+	kind := ErrorType(err)
+	span.SetAttributes(attribute.String("error.type", kind))
+	span.AddEvent("exception", trace.WithAttributes(attribute.String("exception.type", kind)))
+	span.SetStatus(codes.Error, kind)
 }
 
 func WithRequestID(ctx context.Context, requestID string) context.Context {
@@ -873,93 +913,84 @@ func contextValue(ctx context.Context, key contextKey) string {
 	return value
 }
 
+// Only UUIDs generated by the app are suitable for correlation. Keep arbitrary
+// IDs on the wire, but omit them and other caller context from HTTP telemetry.
+func httpLogContext(ctx context.Context, span trace.Span) context.Context {
+	logCtx := trace.ContextWithSpan(context.Background(), span)
+	if id := RequestIDFromContext(ctx); isHTTPIdentifier(id) {
+		span.SetAttributes(attribute.String("http.request_id", id))
+		logCtx = WithRequestID(logCtx, id)
+	}
+	return logCtx
+}
+
+func isHTTPIdentifier(id string) bool {
+	return len(id) == 36 && uuid.Validate(id) == nil
+}
+
 func HTTPServerMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
 		ctx = WithRequestID(ctx, requestIDFromHeaders(r.Header))
-		if workspaceID := r.PathValue("id"); workspaceID != "" {
-			ctx = WithWorkspaceID(ctx, workspaceID)
-		}
-		if sessionID := r.PathValue("sid"); sessionID != "" {
-			ctx = WithSessionID(ctx, sessionID)
-		}
-		if lspName := r.PathValue("lsp"); lspName != "" {
-			ctx = WithLSP(ctx, lspName)
-		}
-		r = r.WithContext(ctx)
-
 		start := time.Now()
-		recorder := &statusRecorder{ResponseWriter: w, statusCode: http.StatusOK}
-		ctx, span := StartSpan(ctx, "http.server",
-			attribute.String("http.method", r.Method),
-			attribute.String("http.target", r.URL.Path),
-		)
+		method := httpMethod(r.Method)
+		ctx, span := StartSpan(ctx, "http.server", attribute.String("http.method", method))
+		logCtx := httpLogContext(ctx, span)
 		r = r.WithContext(ctx)
+		recorder := &statusRecorder{ResponseWriter: w}
 		recorder.Header().Set("X-Request-ID", RequestIDFromContext(ctx))
-		if spanCtx := trace.SpanContextFromContext(ctx); spanCtx.IsValid() {
+		if spanCtx := span.SpanContext(); spanCtx.IsValid() {
 			recorder.Header().Set("X-Trace-ID", spanCtx.TraceID().String())
 		}
 
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				err := fmt.Errorf("panic: %v", recovered)
-				recorder.statusCode = http.StatusInternalServerError
-				RecordError(span, err)
-				LogAttrs(ctx, slog.LevelError, "HTTP handler panic",
-					slog.Any("panic", recovered),
-				)
-				http.Error(recorder, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				span.SetStatus(codes.Error, "handler panic")
+				LogAttrs(logCtx, slog.LevelError, "HTTP handler panic")
+				if recorder.statusCode == 0 {
+					http.Error(recorder, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				}
 			}
 
-			route := r.Pattern
-			if route == "" {
-				route = r.URL.Path
-			}
-			if workspaceID := contextValue(ctx, workspaceIDKey); workspaceID != "" {
-				span.SetAttributes(attribute.String("codeplane.workspace_id", workspaceID))
-			}
-			if sessionID := contextValue(ctx, sessionIDKey); sessionID != "" {
-				span.SetAttributes(attribute.String("codeplane.session_id", sessionID))
-			}
-			if lspName := contextValue(ctx, lspKey); lspName != "" {
-				span.SetAttributes(attribute.String("codeplane.lsp", lspName))
+			// ServeMux sets the pattern and path values during dispatch.
+			route := httpRoute(r.Pattern)
+			logCtx = WithHTTPRouteIDs(logCtx, r)
+			status := recorder.statusCode
+			if status == 0 {
+				status = http.StatusOK
 			}
 			duration := time.Since(start)
 			span.SetAttributes(
 				attribute.String("http.route", route),
-				attribute.Int("http.status_code", recorder.statusCode),
-				attribute.String("http.request_id", RequestIDFromContext(ctx)),
+				attribute.Int("http.status_code", status),
 			)
-			if recorder.statusCode >= http.StatusInternalServerError {
-				span.SetStatus(codes.Error, http.StatusText(recorder.statusCode))
+			if status >= http.StatusInternalServerError {
+				span.SetStatus(codes.Error, http.StatusText(status))
 			}
 			span.End()
 
-			RecordHTTPServer(r.Method, route, recorder.statusCode, duration)
-			LogAttrs(ctx, slog.LevelDebug, "HTTP response",
-				slog.String("method", r.Method),
+			RecordHTTPServer(method, route, status, duration)
+			LogAttrs(logCtx, slog.LevelDebug, "HTTP response",
+				slog.String("method", method),
 				slog.String("route", route),
-				slog.Int("status", recorder.statusCode),
+				slog.Int("status", status),
 				slog.Duration("duration", duration),
-				slog.String("remote_addr", r.RemoteAddr),
-				slog.String("user_agent", r.UserAgent()),
 			)
 		}()
 
-		LogAttrs(ctx, slog.LevelDebug, "HTTP request",
-			slog.String("method", r.Method),
-			slog.String("path", r.URL.Path),
-			slog.String("remote_addr", r.RemoteAddr),
-			slog.String("user_agent", r.UserAgent()),
-		)
-
-		next.ServeHTTP(recorder, r)
+		LogAttrs(logCtx, slog.LevelDebug, "HTTP request", slog.String("method", method))
+		if _, ok := w.(http.Flusher); ok {
+			next.ServeHTTP(flushingStatusRecorder{recorder}, r)
+		} else {
+			next.ServeHTTP(recorder, r)
+		}
 	})
 }
 
 type InstrumentedRoundTripper struct {
-	Transport http.RoundTripper
-	Component string
+	Transport   http.RoundTripper
+	Component   string
+	LogRequests bool
 }
 
 func (rt *InstrumentedRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -969,19 +1000,25 @@ func (rt *InstrumentedRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	}
 
 	ctx := WithRequestID(req.Context(), RequestIDFromContext(req.Context()))
+	method := httpMethod(req.Method)
+	component := httpComponent(rt.Component)
+	host := req.URL.Hostname()
 	ctx, span := StartSpan(ctx, "http.client",
-		attribute.String("http.method", req.Method),
-		attribute.String("http.url", RedactURLString(req.URL.String())),
-		attribute.String("http.host", req.URL.Host),
-		attribute.String("codeplane.http.component", rt.Component),
-		attribute.String("http.request_id", RequestIDFromContext(ctx)),
+		attribute.String("http.method", method),
+		attribute.String("codeplane.http.component", component),
 	)
-	defer span.End()
-
+	defer EndSpan(span)
+	logCtx := WithComponent(httpLogContext(ctx, span), component)
 	req = req.Clone(ctx)
+	if req.Header == nil {
+		req.Header = make(http.Header)
+	}
 	req.Header.Set("X-Request-ID", RequestIDFromContext(ctx))
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
+	if rt.LogRequests && slog.Default().Enabled(logCtx, slog.LevelDebug) {
+		LogAttrs(logCtx, slog.LevelDebug, "HTTP request", slog.String("method", method))
+	}
 	start := time.Now()
 	resp, err := base.RoundTrip(req)
 	duration := time.Since(start)
@@ -989,16 +1026,27 @@ func (rt *InstrumentedRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	statusCode := 0
 	if resp != nil {
 		statusCode = resp.StatusCode
-		span.SetAttributes(attribute.Int("http.status_code", resp.StatusCode))
-		if resp.StatusCode >= http.StatusInternalServerError {
-			span.SetStatus(codes.Error, resp.Status)
+		span.SetAttributes(attribute.Int("http.status_code", statusCode))
+		if statusCode >= http.StatusInternalServerError {
+			span.SetStatus(codes.Error, http.StatusText(statusCode))
 		}
 	}
 	if err != nil {
-		RecordError(span, err)
+		span.SetStatus(codes.Error, "transport error")
+		if rt.LogRequests {
+			LogAttrs(logCtx, slog.LevelError, "HTTP request failed",
+				slog.String("method", method),
+				slog.Int64("duration_ms", duration.Milliseconds()),
+			)
+		}
+	} else if rt.LogRequests && slog.Default().Enabled(logCtx, slog.LevelDebug) {
+		LogAttrs(logCtx, slog.LevelDebug, "HTTP response",
+			slog.Int("status_code", statusCode),
+			slog.Int64("duration_ms", duration.Milliseconds()),
+		)
 	}
 
-	RecordHTTPClient(rt.Component, req.Method, req.URL.Host, statusCode, duration)
+	RecordHTTPClient(component, method, host, statusCode, duration)
 	return resp, err
 }
 
@@ -1008,8 +1056,32 @@ type statusRecorder struct {
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
-	r.statusCode = code
 	r.ResponseWriter.WriteHeader(code)
+	// Informational responses other than 101 leave the final status open.
+	if r.statusCode == 0 && (code == http.StatusSwitchingProtocols || code >= 200) {
+		r.statusCode = code
+	}
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if r.statusCode == 0 {
+		r.statusCode = http.StatusOK
+	}
+	return r.ResponseWriter.Write(p)
+}
+
+func (r *statusRecorder) FlushError() error {
+	err := http.NewResponseController(r.ResponseWriter).Flush()
+	if r.statusCode == 0 && !errors.Is(err, http.ErrNotSupported) {
+		r.statusCode = http.StatusOK
+	}
+	return err
+}
+
+type flushingStatusRecorder struct{ *statusRecorder }
+
+func (r flushingStatusRecorder) Flush() {
+	_ = r.FlushError()
 }
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter {
@@ -1103,11 +1175,50 @@ func RecordPermissionRequest(tool, action, result string, duration time.Duration
 	}
 }
 
+func httpMethod(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace:
+		return method
+	default:
+		return "other"
+	}
+}
+
+// Codeplane registers method-qualified patterns, except the docs subtree.
+// Do not use a raw path, including a path generated for a mux redirect.
+func httpRoute(pattern string) string {
+	method, path, ok := strings.Cut(pattern, " ")
+	if pattern == "/v1/docs/" || (ok && httpMethod(method) != "other" && strings.HasPrefix(path, "/")) {
+		return pattern
+	}
+	return "unmatched"
+}
+
+func httpComponent(component string) string {
+	switch component {
+	case "http", "codeplane_client", "copilot", "copilot_oauth", "hyper_oauth",
+		"hyper_provider", "hyper_provider_sync", "mcp_http", "mcp_sse", "smithers",
+		"provider_validation", "update_check", "agentic_fetch_tool", "download_tool",
+		"fetch_tool", "sourcegraph_tool", "web_fetch_tool", "web_search_tool":
+		return component
+	default:
+		return "other"
+	}
+}
+
+func httpStatus(code int) string {
+	if code < 100 || code > 599 {
+		return "unknown"
+	}
+	return strconv.Itoa(code)
+}
+
 func RecordHTTPServer(method, route string, statusCode int, duration time.Duration) {
 	if st := getState(); st != nil {
-		method = defaultValue(method, "unknown")
-		route = defaultValue(route, "unknown")
-		status := strconv.Itoa(statusCode)
+		method = httpMethod(method)
+		route = httpRoute(route)
+		status := httpStatus(statusCode)
 		st.metrics.httpServerTotal.WithLabelValues(method, route, status).Inc()
 		st.metrics.httpServerDuration.WithLabelValues(method, route).Observe(duration.Seconds())
 	}
@@ -1115,10 +1226,14 @@ func RecordHTTPServer(method, route string, statusCode int, duration time.Durati
 
 func RecordHTTPClient(component, method, host string, statusCode int, duration time.Duration) {
 	if st := getState(); st != nil {
-		component = defaultValue(component, "unknown")
-		method = defaultValue(method, "unknown")
-		host = defaultValue(host, "unknown")
-		status := strconv.Itoa(statusCode)
+		component = httpComponent(component)
+		method = httpMethod(method)
+		if strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback() {
+			host = "loopback"
+		} else {
+			host = "other"
+		}
+		status := httpStatus(statusCode)
 		if statusCode == 0 {
 			status = "error"
 		}
@@ -1163,9 +1278,9 @@ func RecordPubSubEvent(broker, eventType, result string) {
 	}
 }
 
-func SetPubSubSubscribers(broker string, count int) {
-	if st := getState(); st != nil && strings.TrimSpace(broker) != "" {
-		st.metrics.pubsubSubscribers.WithLabelValues(broker).Set(float64(count))
+func AddPubSubSubscribers(broker string, delta int) {
+	if delta != 0 && strings.TrimSpace(broker) != "" {
+		pubsubSubscribers.WithLabelValues(broker).Add(float64(delta))
 	}
 }
 
@@ -1210,20 +1325,14 @@ func SetBackgroundTrackedJobs(count int) {
 	}
 }
 
-func SetPermissionBacklog(count int) {
-	if st := getState(); st != nil {
-		st.metrics.permissionBacklog.Set(float64(count))
-	}
+func TrackPendingPermission() func() {
+	permissionBacklog.Inc()
+	return permissionBacklog.Dec
 }
 
-func SetPermissionActive(active bool) {
-	if st := getState(); st != nil {
-		if active {
-			st.metrics.permissionActive.Set(1)
-			return
-		}
-		st.metrics.permissionActive.Set(0)
-	}
+func TrackActivePermission() func() {
+	permissionActive.Inc()
+	return permissionActive.Dec
 }
 
 func RecordPermissionQueueDelay(tool, action string, duration time.Duration) {
@@ -1388,7 +1497,7 @@ func attributesToMap(attrs []attribute.KeyValue) map[string]any {
 	out := make(map[string]any, len(attrs))
 	for _, attr := range attrs {
 		key := string(attr.Key)
-		out[key] = sanitizeAttributeValue(key, attributeValue(attr.Value))
+		out[key] = attributeValue(sanitizeAttribute(attr).Value)
 	}
 	return out
 }
@@ -1431,31 +1540,34 @@ func attributeValue(value attribute.Value) any {
 	}
 }
 
-func sanitizeAttributeValue(key string, value any) any {
-	if value == nil {
-		return nil
+func sanitizeAttribute(attr attribute.KeyValue) attribute.KeyValue {
+	key := strings.ToLower(string(attr.Key))
+	if isSensitiveKey(key) || key == "error" || strings.HasSuffix(key, ".error") ||
+		key == "exception.message" || key == "exception.stacktrace" || key == "panic.value" {
+		return attr.Key.String(redactedValue)
 	}
-	if isSensitiveKey(key) {
-		return redactedValue
-	}
-	switch v := value.(type) {
-	case string:
+	sanitize := func(value string) string {
 		switch {
 		case looksLikeURLKey(key):
-			return RedactURLString(v)
+			return RedactURLString(value)
 		case looksLikePayloadKey(key):
-			return RedactPayload("", []byte(v))
+			return RedactPayload("", []byte(value))
 		default:
-			return truncateString(v, 2048)
+			return truncateString(value, 2048)
 		}
-	case []string:
-		out := make([]string, len(v))
-		for i, item := range v {
-			out[i] = fmt.Sprint(sanitizeAttributeValue(key, item))
+	}
+	switch attr.Value.Type() {
+	case attribute.STRING:
+		return attr.Key.String(sanitize(attr.Value.AsString()))
+	case attribute.STRINGSLICE:
+		values := attr.Value.AsStringSlice()
+		out := make([]string, len(values))
+		for i, value := range values {
+			out[i] = sanitize(value)
 		}
-		return out
+		return attr.Key.StringSlice(out)
 	default:
-		return value
+		return attr
 	}
 }
 
@@ -1469,7 +1581,12 @@ func RedactHeaders(headers http.Header) map[string][]string {
 			filtered[key] = []string{redactedValue}
 			continue
 		}
-		filtered[key] = append([]string(nil), values...)
+		filtered[key] = slices.Clone(values)
+		if looksLikeURLKey(key) {
+			for i, value := range values {
+				filtered[key][i] = RedactURLString(value)
+			}
+		}
 	}
 	return filtered
 }
@@ -1484,6 +1601,9 @@ func RedactStringMap(values map[string]string) map[string]string {
 			filtered[key] = redactedValue
 			continue
 		}
+		if looksLikeURLKey(key) {
+			value = RedactURLString(value)
+		}
 		filtered[key] = truncateString(value, 256)
 	}
 	return filtered
@@ -1495,65 +1615,84 @@ func RedactURLString(raw string) string {
 		return ""
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil {
-		return truncateString(raw, 512)
+	if err != nil || (parsed.Scheme != "" && parsed.Host == "") {
+		return redactedValue
 	}
-	return redactURL(parsed).String()
+	parsed.User = nil
+	parsed.Fragment, parsed.RawFragment = "", ""
+
+	// Hyper's polling URL carries a device code in the path. Inspect the
+	// decoded path and drop the entire suffix, including escaped slashes.
+	parts := strings.Split(parsed.Path, "/")
+	for i := 0; i+2 < len(parts); i++ {
+		if strings.EqualFold(parts[i], "device") && strings.EqualFold(parts[i+1], "auth") {
+			parsed.Path = strings.Join(parts[:i+2], "/") + "/" + redactedValue
+			parsed.RawPath = ""
+			break
+		}
+	}
+	if parsed.RawQuery != "" {
+		parsed.RawQuery, err = redactQuery(parsed.RawQuery)
+		if err != nil {
+			return redactedValue
+		}
+	}
+	return parsed.String()
 }
 
 func RedactPayload(contentType string, payload []byte) string {
+	const maxLoggedPayloadBytes = 8 << 10
+	if len(payload) > maxLoggedPayloadBytes {
+		return redactedValue
+	}
 	payload = bytes.TrimSpace(payload)
 	if len(payload) == 0 {
 		return ""
 	}
-
-	originalLen := len(payload)
-	const maxLoggedPayloadBytes = 8 << 10
-	truncated := false
-	if len(payload) > maxLoggedPayloadBytes {
-		payload = payload[:maxLoggedPayloadBytes]
-		truncated = true
+	// Only render complete structured inputs. Partial parses can leave a
+	// credential in a field name or an unrecognizable fragment.
+	if isFormContentType(contentType) {
+		raw := string(payload)
+		for field := range strings.SplitSeq(raw, "&") {
+			if strings.IndexByte(field, '=') <= 0 {
+				return redactedValue
+			}
+		}
+		form, err := redactQuery(raw)
+		if err != nil {
+			return redactedValue
+		}
+		return form
 	}
-
-	var rendered string
-	switch {
-	case isJSONContentType(contentType) || json.Valid(payload):
-		rendered = redactJSONPayload(payload)
-	case isFormContentType(contentType):
-		rendered = redactFormPayload(payload)
-	default:
-		rendered = redactFreeformPayload(payload)
+	if payload[0] != '{' && payload[0] != '[' {
+		return redactedValue
 	}
-	if truncated {
-		rendered = fmt.Sprintf("%s\n[truncated to %d of %d bytes]", rendered, maxLoggedPayloadBytes, originalLen)
-	}
-	return rendered
-}
-
-func redactJSONPayload(payload []byte) string {
 	var value any
 	if err := json.Unmarshal(payload, &value); err != nil {
-		return truncateString(string(payload), 2048)
+		return redactedValue
 	}
-	value = redactJSONValue("", value)
-	pretty, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return truncateString(string(payload), 2048)
+	rendered, err := json.Marshal(redactJSONValue("", value))
+	if err != nil || len(rendered) > maxLoggedPayloadBytes {
+		return redactedValue
 	}
-	return string(pretty)
+	return string(rendered)
 }
 
-func redactFormPayload(payload []byte) string {
-	values, err := url.ParseQuery(string(payload))
+func redactQuery(raw string) (string, error) {
+	values, err := url.ParseQuery(raw)
 	if err != nil {
-		return truncateString(string(payload), 2048)
+		return "", err
 	}
-	for key := range values {
-		if isSensitiveKey(key) {
+	for key, items := range values {
+		if isSensitiveKey(key) || looksLikeURLKey(key) || key == "redirect" {
 			values.Set(key, redactedValue)
+			continue
+		}
+		for i, item := range items {
+			items[i] = truncateString(item, 128)
 		}
 	}
-	return values.Encode()
+	return values.Encode(), nil
 }
 
 func redactJSONValue(parentKey string, value any) any {
@@ -1575,7 +1714,7 @@ func redactJSONValue(parentKey string, value any) any {
 		}
 		return out
 	case string:
-		if isSensitiveKey(parentKey) {
+		if parentKey == "" || isSensitiveKey(parentKey) {
 			return redactedValue
 		}
 		if looksLikeURLKey(parentKey) {
@@ -1587,56 +1726,29 @@ func redactJSONValue(parentKey string, value any) any {
 	}
 }
 
-func redactURL(u *url.URL) *url.URL {
-	if u == nil {
-		return &url.URL{}
-	}
-	cloned := *u
-	cloned.Fragment = ""
-	if len(cloned.RawQuery) == 0 {
-		return &cloned
-	}
-	query := cloned.Query()
-	for key, values := range query {
-		if isSensitiveKey(key) {
-			query[key] = []string{redactedValue}
-			continue
-		}
-		for i, value := range values {
-			query[key][i] = truncateString(value, 128)
-		}
-	}
-	cloned.RawQuery = query.Encode()
-	return &cloned
-}
-
 func isSensitiveKey(key string) bool {
+	// Fold common header, attribute, camelCase and form naming variants.
 	key = strings.ToLower(strings.TrimSpace(key))
-	if key == "" {
-		return false
+	compact := strings.Map(func(r rune) rune {
+		switch r {
+		case '-', '_', '.', ' ', '[', ']':
+			return -1
+		}
+		return r
+	}, key)
+	switch compact {
+	case "key", "code", "state", "sig", "nonce", "pwd", "pass", "bearer", "assertion":
+		return true
 	}
-	if key == "auth" || strings.HasSuffix(key, "_auth") || strings.HasSuffix(key, "-auth") {
+	if strings.HasSuffix(compact, "auth") {
 		return true
 	}
 	for _, fragment := range []string{
-		"api_key",
-		"apikey",
-		"authorization",
-		"cookie",
-		"credential",
-		"password",
-		"secret",
-		"signature",
-		"token",
-		"x-api-key",
-		"set-cookie",
-		"client_secret",
-		"private_key",
+		"apikey", "accesskey", "privatekey", "authorization", "cookie", "credential",
+		"password", "passwd", "secret", "signature", "token", "devicecode", "usercode",
+		"codeverifier", "codechallenge", "clientassertion", "verificationuricomplete",
 	} {
-		if key == fragment ||
-			strings.HasSuffix(key, "_"+fragment) ||
-			strings.HasSuffix(key, "-"+fragment) ||
-			strings.Contains(key, "."+fragment) {
+		if strings.Contains(compact, fragment) {
 			return true
 		}
 	}
@@ -1645,17 +1757,13 @@ func isSensitiveKey(key string) bool {
 
 func looksLikeURLKey(key string) bool {
 	key = strings.ToLower(key)
-	return strings.Contains(key, "url") || strings.Contains(key, "endpoint")
+	return strings.Contains(key, "url") || strings.Contains(key, "endpoint") ||
+		strings.HasSuffix(key, "uri") || key == "location" || key == "referer"
 }
 
 func looksLikePayloadKey(key string) bool {
 	key = strings.ToLower(key)
 	return strings.Contains(key, "body") || strings.Contains(key, "payload")
-}
-
-func isJSONContentType(contentType string) bool {
-	contentType = strings.ToLower(contentType)
-	return strings.Contains(contentType, "application/json") || strings.Contains(contentType, "+json")
 }
 
 func isFormContentType(contentType string) bool {
@@ -1668,25 +1776,6 @@ func truncateString(value string, max int) string {
 		return value
 	}
 	return value[:max] + "..."
-}
-
-func redactFreeformPayload(payload []byte) string {
-	text := string(payload)
-	lower := strings.ToLower(text)
-	for _, fragment := range []string{
-		"authorization:",
-		"authorization=",
-		"bearer ",
-		"password",
-		"secret",
-		"token=",
-		"x-api-key",
-	} {
-		if strings.Contains(lower, fragment) {
-			return fmt.Sprintf("[payload omitted, %d bytes]", len(payload))
-		}
-	}
-	return truncateString(text, 2048)
 }
 
 func isLoopbackAddress(addr string) bool {

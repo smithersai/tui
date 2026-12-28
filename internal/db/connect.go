@@ -35,7 +35,7 @@ func Connect(ctx context.Context, dataDir string) (*sql.DB, error) {
 		attribute.String("db.system", "sqlite"),
 		attribute.String("db.name", filepath.Base(dbPath)),
 	)
-	defer span.End()
+	defer observability.EndSpan(span)
 
 	record := func(operation string, started time.Time, err error) {
 		observability.RecordDBOperation(operation, time.Since(started), err)

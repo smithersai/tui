@@ -185,7 +185,7 @@ func (a *sessionAgent) Run(ctx context.Context, call SessionAgentCall) (*fantasy
 		attribute.Int("agent.attachments", len(call.Attachments)),
 		attribute.Bool("agent.non_interactive", call.NonInteractive),
 	)
-	defer runSpan.End()
+	defer observability.EndSpan(runSpan)
 
 	// Copy mutable fields under lock to avoid races with SetTools/SetModels.
 	agentTools := a.tools.Copy()

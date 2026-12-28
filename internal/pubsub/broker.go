@@ -17,7 +17,6 @@ type Broker[T any] struct {
 	shutdown  atomic.Bool
 	name      string
 	bufSize   int
-	subCount  int
 	maxEvents int
 }
 
@@ -61,14 +60,12 @@ func (b *Broker[T]) Shutdown() {
 	defer b.mu.Unlock()
 
 	close(b.done)
+	observability.AddPubSubSubscribers(b.name, -len(b.subs))
 
 	for ch := range b.subs {
 		delete(b.subs, ch)
 		close(ch)
 	}
-
-	b.subCount = 0
-	observability.SetPubSubSubscribers(b.name, 0)
 }
 
 func (b *Broker[T]) Subscribe(ctx context.Context) <-chan Event[T] {
@@ -85,11 +82,14 @@ func (b *Broker[T]) Subscribe(ctx context.Context) <-chan Event[T] {
 
 	sub := make(chan Event[T], b.bufSize)
 	b.subs[sub] = struct{}{}
-	b.subCount++
-	observability.SetPubSubSubscribers(b.name, b.subCount)
+	observability.AddPubSubSubscribers(b.name, 1)
 
 	go func() {
-		<-ctx.Done()
+		select {
+		case <-ctx.Done():
+		case <-b.done:
+			return
+		}
 
 		b.mu.Lock()
 		defer b.mu.Unlock()
@@ -99,9 +99,8 @@ func (b *Broker[T]) Subscribe(ctx context.Context) <-chan Event[T] {
 		}
 
 		delete(b.subs, sub)
+		observability.AddPubSubSubscribers(b.name, -1)
 		close(sub)
-		b.subCount--
-		observability.SetPubSubSubscribers(b.name, b.subCount)
 	}()
 
 	return sub
@@ -110,7 +109,7 @@ func (b *Broker[T]) Subscribe(ctx context.Context) <-chan Event[T] {
 func (b *Broker[T]) GetSubscriberCount() int {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	return b.subCount
+	return len(b.subs)
 }
 
 func (b *Broker[T]) Publish(t EventType, payload T) {

@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/crush/internal/app"
 	"github.com/charmbracelet/crush/internal/history"
 	"github.com/charmbracelet/crush/internal/message"
+	"github.com/charmbracelet/crush/internal/observability"
 	"github.com/charmbracelet/crush/internal/permission"
 	"github.com/charmbracelet/crush/internal/proto"
 	"github.com/charmbracelet/crush/internal/pubsub"
@@ -101,7 +102,7 @@ func wrapEvent(ev any) *pubsub.Payload {
 func envelope(payloadType pubsub.PayloadType, inner any) *pubsub.Payload {
 	raw, err := json.Marshal(inner)
 	if err != nil {
-		slog.Error("Failed to marshal event payload", "error", err)
+		slog.Error("Failed to marshal event payload", "error_type", observability.ErrorType(err))
 		return nil
 	}
 	return &pubsub.Payload{

@@ -1,0 +1,174 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "Select the server scraping the codeplane job and evaluating codeplane.rules.yml.",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "title": "Codeplane overview",
+  "uid": "codeplane-overview",
+  "description": "Scrape health, HTTP traffic, permission requests and subscriptions for the codeplane job.",
+  "tags": ["codeplane"],
+  "schemaVersion": 39,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest scrape",
+      "description": "Down means Prometheus could not scrape the target. If a target is missing, check discovery and the job name.",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": { "calcs": ["last"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Down", "color": "red", "index": 0 },
+                "1": { "text": "Up", "color": "green", "index": 1 }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "HTTP requests per second",
+      "description": "Average completed requests per second over five minutes. Click a legend entry to isolate an instance and route.",
+      "type": "timeseries",
+      "gridPos": { "x": 6, "y": 0, "w": 18, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "job_instance_route:codeplane_http_server_requests:rate5m{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · {{route}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 }, "overrides": [] },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["last", "max"], "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx ratio",
+      "description": "Share of completed requests returning 5xx over five minutes. Idle routes leave gaps. Compare spikes with request volume.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "job_instance_route:codeplane_http_server_errors:ratio5m{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · {{route}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "custom": { "spanNulls": false } }, "overrides": [] },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["last", "max"], "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 4,
+      "title": "HTTP latency · p95",
+      "description": "Estimated 95th percentile over five minutes. Streaming requests include the full handler lifetime. Idle routes leave gaps.",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "job_instance_route:codeplane_http_server_request_duration_seconds:p95_5m{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · {{route}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "spanNulls": false } }, "overrides": [] },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["last", "max"], "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Permission requests",
+      "description": "Backlog counts requests awaiting a decision across workspaces. Active counts requests blocking execution. A request can count toward both.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 17, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "codeplane_permission_backlog{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · Backlog"
+        },
+        {
+          "refId": "B",
+          "expr": "codeplane_permission_active_requests{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · Active"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "min": 0, "decimals": 0, "custom": { "lineInterpolation": "stepAfter" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byFrameRefID", "options": "B" },
+            "properties": [{ "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [6, 6] } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["last", "max"], "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Subscriptions by broker",
+      "description": "Open subscriptions per process. Brokers sharing a name contribute to the same count.",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 17, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "codeplane_pubsub_subscribers{job=\"codeplane\"}",
+          "legendFormat": "{{job}} / {{instance}} · {{broker}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "min": 0, "decimals": 0, "custom": { "lineInterpolation": "stepAfter" } },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["last", "max"], "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    }
+  ]
+}

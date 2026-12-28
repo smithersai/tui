@@ -17,7 +17,6 @@ import (
 	"github.com/charmbracelet/crush/internal/event"
 	crushlog "github.com/charmbracelet/crush/internal/log"
 	"github.com/charmbracelet/crush/internal/oauth"
-	"github.com/charmbracelet/crush/internal/observability"
 )
 
 // DeviceAuthResponse contains the response from the device authorization endpoint.
@@ -42,14 +41,19 @@ const defaultUserAgent = "codeplane"
 
 // InitiateDeviceAuth calls the /device/auth endpoint to start the device flow.
 func InitiateDeviceAuth(ctx context.Context) (*DeviceAuthResponse, error) {
-	url := hyper.BaseURL() + "/device/auth"
+	var authResp DeviceAuthResponse
+	body := strings.NewReader(fmt.Sprintf(`{"device_name":%q}`, deviceName()))
+	if err := doRequest(ctx, "device auth", http.MethodPost, "/device/auth", body, &authResp); err != nil {
+		return nil, err
+	}
+	return &authResp, nil
+}
 
-	req, err := http.NewRequestWithContext(
-		ctx, http.MethodPost, url,
-		strings.NewReader(fmt.Sprintf(`{"device_name":%q}`, deviceName())),
-	)
+// Keep URLs, provider messages, and response data out of OAuth diagnostics.
+func doRequest(ctx context.Context, operation, method, path string, body io.Reader, result any) error {
+	req, err := http.NewRequestWithContext(ctx, method, hyper.BaseURL()+path, body)
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+		return fmt.Errorf("%s: create request failed", operation)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -59,25 +63,33 @@ func InitiateDeviceAuth(ctx context.Context) (*DeviceAuthResponse, error) {
 	client.Timeout = 30 * time.Second
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("execute request: %w", err)
+		return fmt.Errorf("%s: %w", operation, requestError("execute request", err))
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return fmt.Errorf("%s: status %d: %w", operation, resp.StatusCode, requestError("read response", err))
 	}
-
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("device auth failed: status %d, body %q", resp.StatusCode, observability.RedactPayload("application/json", body))
+		return fmt.Errorf("%s failed: status %d", operation, resp.StatusCode)
 	}
-
-	var authResp DeviceAuthResponse
-	if err := json.Unmarshal(body, &authResp); err != nil {
-		return nil, fmt.Errorf("unmarshal response: %w", err)
+	if err := json.Unmarshal(data, result); err != nil {
+		return fmt.Errorf("%s: status %d: invalid response", operation, resp.StatusCode)
 	}
+	return nil
+}
 
-	return &authResp, nil
+// Preserve cancellation without wrapping transport errors that contain URLs.
+func requestError(stage string, err error) error {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	case errors.Is(err, context.DeadlineExceeded):
+		return context.DeadlineExceeded
+	default:
+		return fmt.Errorf("%s failed", stage)
+	}
 }
 
 func deviceName() string {
@@ -117,48 +129,18 @@ func PollForToken(ctx context.Context, deviceCode string, expiresIn int) (string
 				event.Alias(result.UserID)
 				return result.RefreshToken, nil
 			}
-			switch result.Error {
-			case "authorization_pending":
-				continue
-			default:
-				return "", errors.New(result.ErrorDescription)
-			}
 		}
 	}
 }
 
 func pollOnce(ctx context.Context, deviceCode string) (TokenResponse, error) {
 	var result TokenResponse
-	url := fmt.Sprintf("%s/device/auth/%s", hyper.BaseURL(), deviceCode)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return result, fmt.Errorf("create request: %w", err)
+	if err := doRequest(ctx, "token request", http.MethodGet, "/device/auth/"+deviceCode, nil, &result); err != nil {
+		return TokenResponse{}, err
 	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", defaultUserAgent)
-
-	client := crushlog.NewHTTPClientWithComponent("hyper_oauth")
-	client.Timeout = 30 * time.Second
-	resp, err := client.Do(req)
-	if err != nil {
-		return result, fmt.Errorf("execute request: %w", err)
+	if result.RefreshToken == "" && result.Error != "authorization_pending" {
+		return TokenResponse{}, errors.New("device authorization failed")
 	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return result, fmt.Errorf("read response: %w", err)
-	}
-
-	if err := json.Unmarshal(body, &result); err != nil {
-		return result, fmt.Errorf("unmarshal response: %w: %s", err, string(body))
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return result, fmt.Errorf("token request failed: status %d body %q", resp.StatusCode, observability.RedactPayload("application/json", body))
-	}
-
 	return result, nil
 }
 
@@ -173,35 +155,9 @@ func ExchangeToken(ctx context.Context, refreshToken string) (*oauth.Token, erro
 		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
-	url := hyper.BaseURL() + "/token/exchange"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", defaultUserAgent)
-
-	client := crushlog.NewHTTPClientWithComponent("hyper_oauth")
-	client.Timeout = 30 * time.Second
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("execute request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("token exchange failed: status %d body %q", resp.StatusCode, observability.RedactPayload("application/json", body))
-	}
-
 	var token oauth.Token
-	if err := json.Unmarshal(body, &token); err != nil {
-		return nil, fmt.Errorf("unmarshal response: %w", err)
+	if err := doRequest(ctx, "token exchange", http.MethodPost, "/token/exchange", bytes.NewReader(data), &token); err != nil {
+		return nil, err
 	}
 
 	token.SetExpiresAt()
@@ -231,36 +187,9 @@ func IntrospectToken(ctx context.Context, accessToken string) (*IntrospectTokenR
 		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
-	url := hyper.BaseURL() + "/token/introspect"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", defaultUserAgent)
-
-	client := crushlog.NewHTTPClientWithComponent("hyper_oauth")
-	client.Timeout = 30 * time.Second
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("execute request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("token introspection failed: status %d body %q", resp.StatusCode, observability.RedactPayload("application/json", body))
-	}
-
 	var result IntrospectTokenResponse
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("unmarshal response: %w", err)
+	if err := doRequest(ctx, "token introspection", http.MethodPost, "/token/introspect", bytes.NewReader(data), &result); err != nil {
+		return nil, err
 	}
-
 	return &result, nil
 }

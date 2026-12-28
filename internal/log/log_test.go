@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/charmbracelet/crush/internal/observability"
@@ -129,7 +130,7 @@ func TestRecoverPanicWritesContextAndRunsCleanup(t *testing.T) {
 		defer RecoverPanic(ctx, "panic-test", func() {
 			cleaned = true
 		})
-		panic("boom")
+		panic("private panic content")
 	}()
 
 	require.True(t, cleaned)
@@ -142,4 +143,11 @@ func TestRecoverPanicWritesContextAndRunsCleanup(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(body), "Request ID: req-123")
 	require.Contains(t, string(body), "Trace ID:")
+	require.Contains(t, string(body), "Stack Trace:")
+	require.NotContains(t, string(body), "private panic content")
+	info, err := os.Stat(files[0])
+	require.NoError(t, err)
+	if runtime.GOOS != "windows" {
+		require.Equal(t, os.FileMode(0), info.Mode().Perm()&0o077)
+	}
 }

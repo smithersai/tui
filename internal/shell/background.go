@@ -106,7 +106,7 @@ func (m *BackgroundShellManager) Start(ctx context.Context, workingDir string, b
 
 	id := fmt.Sprintf("%03X", idCounter.Add(1))
 	jobCtx := observability.WithComponent(ctx, "background_shell")
-	jobCtx, span := observability.StartSpan(jobCtx, "shell.background", backgroundShellAttributes(jobCtx, id, workingDir, command)...)
+	jobCtx, span := observability.StartSpan(jobCtx, "shell.background", backgroundShellAttributes(jobCtx, id, command)...)
 	shellCtx, cancel := context.WithCancel(jobCtx)
 
 	shell := NewShell(&Options{
@@ -134,7 +134,6 @@ func (m *BackgroundShellManager) Start(ctx context.Context, workingDir string, b
 	observability.SetBackgroundTrackedJobs(m.shells.Len())
 	observability.LogAttrs(jobCtx, slog.LevelDebug, "Background shell started",
 		slog.String("job_id", id),
-		slog.String("working_dir", workingDir),
 		slog.Int("command_length", len(command)),
 	)
 
@@ -162,7 +161,6 @@ func (m *BackgroundShellManager) Start(ctx context.Context, workingDir string, b
 				slog.String("result", result),
 				slog.Int("exit_code", ExitCode(err)),
 				slog.Duration("duration", time.Since(bgShell.startedAt)),
-				slog.Any("error", err),
 			)
 		}()
 		defer crushlog.RecoverPanic(jobCtx, "BackgroundShellManager.Start", func() {
@@ -305,10 +303,9 @@ func (m *BackgroundShellManager) KillAll(ctx context.Context) {
 	wg.Wait()
 }
 
-func backgroundShellAttributes(ctx context.Context, id, workingDir, command string) []attribute.KeyValue {
+func backgroundShellAttributes(ctx context.Context, id, command string) []attribute.KeyValue {
 	attrs := []attribute.KeyValue{
 		attribute.String("codeplane.background_job.id", id),
-		attribute.String("shell.cwd", workingDir),
 		attribute.Int("shell.command_length", len(command)),
 	}
 	if workspaceID := observability.WorkspaceIDFromContext(ctx); workspaceID != "" {

@@ -116,7 +116,7 @@ func TestRecentSpansRedactSensitiveAttributes(t *testing.T) {
 	require.Contains(t, fmt.Sprint(spans[0].Attributes["http.url"]), url.QueryEscape(redactedValue))
 }
 
-func TestInstrumentedRoundTripperPropagatesRequestIDAndRedactsURL(t *testing.T) {
+func TestInstrumentedRoundTripperPropagatesRequestIDAndOmitsURL(t *testing.T) {
 	t.Cleanup(func() {
 		require.NoError(t, Shutdown(context.Background()))
 	})
@@ -164,8 +164,8 @@ func TestInstrumentedRoundTripperPropagatesRequestIDAndRedactsURL(t *testing.T) 
 	}
 	require.NotNil(t, clientSpan)
 	require.Equal(t, receivedRequestID, clientSpan.Attributes["http.request_id"])
-	require.NotContains(t, fmt.Sprint(clientSpan.Attributes["http.url"]), "top-secret")
-	require.Contains(t, fmt.Sprint(clientSpan.Attributes["http.url"]), url.QueryEscape(redactedValue))
+	require.NotContains(t, clientSpan.Attributes, "http.url")
+	require.NotContains(t, fmt.Sprint(spans), "top-secret")
 }
 
 func TestRecordWorkItemPromotionTracksCountersAndDuration(t *testing.T) {
@@ -429,7 +429,8 @@ func TestRecordSnapshotOperation_ErrorCapturesSpanAndMetric(t *testing.T) {
 	require.Equal(t, "error", spans[0].Attributes["codeplane.snapshot.result"])
 	require.Equal(t, "run-456", spans[0].Attributes["codeplane.run_id"])
 	require.Equal(t, "Error", spans[0].StatusCode)
-	require.Equal(t, "diff unavailable", spans[0].StatusDescription)
+	require.Equal(t, "error", spans[0].StatusDescription)
+	require.NotContains(t, fmt.Sprint(spans[0]), opErr.Error())
 
 	st := getState()
 	require.NotNil(t, st)
@@ -489,17 +490,17 @@ func TestNormalizeConfigAppliesDefaults(t *testing.T) {
 			},
 		},
 		{
-			name:  "zero sample ratio defaults to 1",
-			input: Config{},
+			name:  "zero sample ratio preserved",
+			input: Config{TraceSampleRatio: 0},
 			assert: func(t *testing.T, cfg Config) {
-				require.InDelta(t, 1.0, cfg.TraceSampleRatio, 0.001)
+				require.Zero(t, cfg.TraceSampleRatio)
 			},
 		},
 		{
-			name:  "negative sample ratio clamped to 1",
+			name:  "negative sample ratio clamped to 0",
 			input: Config{TraceSampleRatio: -0.5},
 			assert: func(t *testing.T, cfg Config) {
-				require.InDelta(t, 1.0, cfg.TraceSampleRatio, 0.001)
+				require.Zero(t, cfg.TraceSampleRatio)
 			},
 		},
 		{

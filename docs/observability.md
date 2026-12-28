@@ -20,7 +20,7 @@ Codeplane observability is designed to provide:
 ## What Exists Today
 
 The main implementation lives in
-[`internal/observability/observability.go`](/Users/williamcory/crush/internal/observability/observability.go).
+[`internal/observability/observability.go`](../internal/observability/observability.go).
 
 Key helpers:
 
@@ -52,7 +52,19 @@ Enable the local debug server in `codeplane.json`:
 }
 ```
 
-Useful endpoints:
+Keep the listener on loopback. The debug handlers share the metrics port.
+Profiling, command-line arguments and process variables can contain private
+information. Run a local scraper, or use an authenticated proxy restricted
+to `/metrics` if collection must cross a network.
+
+A bind error fails configuration immediately. Check the address and the
+process already listening on that port. Port zero selects a free port and
+the startup log reports the chosen address. When the CLI omits
+`trace_sample_ratio` it uses 1. A value of 0 suppresses root traces.
+Child spans follow their parent, including a sampled incoming trace. Metrics
+are independent of trace sampling.
+
+Useful endpoints
 
 - `/metrics`: Prometheus metrics.
 - `/debug/traces`: recent in-memory spans.
@@ -66,6 +78,51 @@ Recommended debugging order:
 2. Inspect `/debug/traces` for the request, workspace, or session path.
 3. Use `request_id` or `trace_id` from logs to correlate across layers.
 4. Use `pprof` only after confirming the issue is resource- or latency-related.
+
+## Prometheus and Grafana
+
+Place [the recording rules](prometheus/codeplane.rules.yml) beside the
+configuration of a local Prometheus instance. Add this job to the existing
+scrape list and the filename to the rule list.
+
+```yaml
+rule_files:
+  - codeplane.rules.yml
+scrape_configs:
+  - job_name: codeplane
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+```
+
+Validate the configuration before reloading Prometheus. From the repository
+root, run the rule checks with `promtool`.
+
+```sh
+promtool check rules docs/prometheus/codeplane.rules.yml
+promtool test rules docs/prometheus/codeplane.test.yml
+curl -fsS http://127.0.0.1:9464/metrics | promtool check metrics
+```
+
+Import [the Codeplane dashboard](prometheus/codeplane.grafana.json) into
+Grafana and select the Prometheus data source for this job. Generate a
+few requests to the application server, then wait for at least two scrapes.
+The debug listener and application listener use separate ports.
+
+| Symptom | First checks |
+| --- | --- |
+| Empty panels | Check `up{job="codeplane"}`. A zero means the last scrape failed. An absent series calls for checking discovery, job name and the time range. Verify the rule group is loaded. |
+| Rising error ratio | Filter by instance and registered route. The ratio counts 5xx responses. Compare request volume before interpreting a spike. Idle routes have no ratio. |
+| High p95 | Inspect a slow trace for that route. Server latency includes the lifetime of a streaming handler. Client transport duration ends at the response headers. |
+| Growing permission backlog | Compare active requests and pending requests across workspaces. Look for an unanswered prompt. Check that the backlog falls after a decision or cancellation. |
+| Unexpected subscriber count | Check open sessions and event streams. Brokers sharing a name contribute to one process total. Closing one broker removes only its own subscriptions. |
+
+The three five-minute rules group by job, instance and matched route.
+Unmatched paths share `unmatched`. Client metrics use `loopback` or `other`
+for the host. Unknown methods and components share `other`. Caller-provided
+request IDs still propagate on the wire. Only UUIDs appear in HTTP
+correlation fields. The server records the first committed response status,
+including implicit 200 responses on write or flush.
 
 ## LLM And Contributor Rules
 
@@ -103,9 +160,18 @@ Never emit secrets into logs, traces, metrics, or debug endpoints.
 
 Follow these rules:
 
-- Run URLs through `RedactURLString` before logging.
-- Run headers through `RedactHeaders`.
-- Run payloads and error bodies through `RedactPayload`.
+- Prefer fixed operation names. Omit URLs, headers, request and response
+  bodies, command text and working directories from transport and shell logs.
+  Redaction helpers cannot identify every free-form secret.
+- Use `RecordError` for spans and `ErrorType` for structured logs. Keep the
+  original error for the caller. The category distinguishes cancellation,
+  timeout, permission denial, missing data and other failures.
+- Use `defer observability.EndSpan(span)` when panic propagation is possible.
+  Direct SDK calls can serialize panic or error text before export. Use safe
+  values for attributes and events added after span creation.
+- Crash logs include the local stack trace. Treat them as private. Error
+  reports use the Go type and call site with base filenames. They omit the
+  raw exception message.
 - Do not attach raw prompts, auth headers, tokens, cookies, API keys, or full
   request bodies as span attributes.
 - Prefer event names and bounded status fields over raw payload dumps.

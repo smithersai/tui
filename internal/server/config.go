@@ -24,7 +24,7 @@ func (c *controllerV1) handlePostWorkspaceConfigSet(w http.ResponseWriter, r *ht
 
 	var req proto.ConfigSetRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -53,7 +53,7 @@ func (c *controllerV1) handlePostWorkspaceConfigRemove(w http.ResponseWriter, r 
 
 	var req proto.ConfigRemoveRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -82,7 +82,7 @@ func (c *controllerV1) handlePostWorkspaceConfigModel(w http.ResponseWriter, r *
 
 	var req proto.ConfigModelRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -111,7 +111,7 @@ func (c *controllerV1) handlePostWorkspaceConfigCompact(w http.ResponseWriter, r
 
 	var req proto.ConfigCompactRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -140,7 +140,7 @@ func (c *controllerV1) handlePostWorkspaceConfigProviderKey(w http.ResponseWrite
 
 	var req proto.ConfigProviderKeyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -189,7 +189,7 @@ func (c *controllerV1) handlePostWorkspaceConfigRefreshOAuth(w http.ResponseWrit
 
 	var req proto.ConfigRefreshOAuthRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -312,7 +312,7 @@ func (c *controllerV1) handlePostWorkspaceMCPRefreshTools(w http.ResponseWriter,
 
 	var req proto.MCPNameRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -342,7 +342,7 @@ func (c *controllerV1) handlePostWorkspaceMCPReadResource(w http.ResponseWriter,
 
 	var req proto.MCPReadResourceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -373,7 +373,7 @@ func (c *controllerV1) handlePostWorkspaceMCPGetPrompt(w http.ResponseWriter, r 
 
 	var req proto.MCPGetPromptRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -431,7 +431,7 @@ func (c *controllerV1) handlePostWorkspaceMCPRefreshPrompts(w http.ResponseWrite
 
 	var req proto.MCPNameRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -457,7 +457,7 @@ func (c *controllerV1) handlePostWorkspaceMCPRefreshResources(w http.ResponseWri
 
 	var req proto.MCPNameRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}

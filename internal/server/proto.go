@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"github.com/charmbracelet/crush/internal/observability"
 	"github.com/charmbracelet/crush/internal/proto"
 	"github.com/charmbracelet/crush/internal/session"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 type controllerV1 struct {
@@ -52,7 +52,7 @@ func (c *controllerV1) handleGetVersion(w http.ResponseWriter, _ *http.Request) 
 func (c *controllerV1) handlePostControl(w http.ResponseWriter, r *http.Request) {
 	var req proto.ServerControl
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -61,7 +61,7 @@ func (c *controllerV1) handlePostControl(w http.ResponseWriter, r *http.Request)
 	case "shutdown":
 		c.backend.Shutdown()
 	default:
-		c.server.logError(r, "Unknown command", "command", req.Command)
+		c.server.logError(r, "Unknown command", backend.ErrUnknownCommand)
 		jsonError(w, http.StatusBadRequest, "unknown command")
 		return
 	}
@@ -123,7 +123,7 @@ func (c *controllerV1) handleGetWorkspace(w http.ResponseWriter, r *http.Request
 func (c *controllerV1) handlePostWorkspaces(w http.ResponseWriter, r *http.Request) {
 	var args proto.Workspace
 	if err := json.NewDecoder(r.Body).Decode(&args); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -202,11 +202,9 @@ func (c *controllerV1) handleGetWorkspaceProviders(w http.ResponseWriter, r *htt
 func (c *controllerV1) handleGetWorkspaceEvents(w http.ResponseWriter, r *http.Request) {
 	flusher := http.NewResponseController(w)
 	id := r.PathValue("id")
-	ctx := observability.WithWorkspaceID(r.Context(), id)
-	ctx = observability.WithComponent(ctx, "workspace_events")
-	ctx, span := observability.StartSpan(ctx, "server.workspace_events",
-		attribute.String("codeplane.workspace_id", id),
-	)
+	ctx := observability.WithComponent(r.Context(), "workspace_events")
+	ctx, span := observability.StartSpan(ctx, "server.workspace_events")
+	ctx = observability.WithHTTPRouteIDs(ctx, r)
 	r = r.WithContext(ctx)
 	streamStart := time.Now()
 	result := "ok"
@@ -233,13 +231,13 @@ func (c *controllerV1) handleGetWorkspaceEvents(w http.ResponseWriter, r *http.R
 	if _, err := fmt.Fprint(w, "retry: 1000\n\n"); err != nil {
 		result = "write_error"
 		observability.RecordSSEEvent("workspace_events", "retry_hint_error")
-		c.server.logError(r, "Failed to write event stream retry hint", "error", err)
+		c.server.logError(r, "Failed to write event stream retry hint", err)
 		return
 	}
 	if err := flusher.Flush(); err != nil {
 		result = "flush_error"
 		observability.RecordSSEEvent("workspace_events", "retry_hint_flush_error")
-		c.server.logError(r, "Failed to flush event stream retry hint", "error", err)
+		c.server.logError(r, "Failed to flush event stream retry hint", err)
 		return
 	}
 	observability.RecordSSEEvent("workspace_events", "retry_hint")
@@ -258,13 +256,13 @@ func (c *controllerV1) handleGetWorkspaceEvents(w http.ResponseWriter, r *http.R
 			if _, err := fmt.Fprint(w, ": keep-alive\n\n"); err != nil {
 				result = "write_error"
 				observability.RecordSSEEvent("workspace_events", "heartbeat_write_error")
-				c.server.logError(r, "Failed to write event stream heartbeat", "error", err)
+				c.server.logError(r, "Failed to write event stream heartbeat", err)
 				return
 			}
 			if err := flusher.Flush(); err != nil {
 				result = "flush_error"
 				observability.RecordSSEEvent("workspace_events", "heartbeat_flush_error")
-				c.server.logError(r, "Failed to flush event stream heartbeat", "error", err)
+				c.server.logError(r, "Failed to flush event stream heartbeat", err)
 				return
 			}
 			observability.RecordSSEEvent("workspace_events", "heartbeat")
@@ -273,29 +271,29 @@ func (c *controllerV1) handleGetWorkspaceEvents(w http.ResponseWriter, r *http.R
 				observability.RecordSSEEvent("workspace_events", "upstream_closed")
 				return
 			}
-			c.server.logDebug(r, "Sending event", "event_type", fmt.Sprintf("%T", ev))
 			wrapped := wrapEvent(ev)
 			if wrapped == nil {
 				observability.RecordSSEEvent("workspace_events", "skipped")
 				continue
 			}
+			c.server.logDebug(r, "Sending event", slog.String("event_type", wrapped.Type))
 			data, err := json.Marshal(wrapped)
 			if err != nil {
 				observability.RecordSSEEvent("workspace_events", "marshal_error")
-				c.server.logError(r, "Failed to marshal event", "error", err)
+				c.server.logError(r, "Failed to marshal event", err)
 				continue
 			}
 
 			if _, err := fmt.Fprintf(w, "data: %s\n\n", data); err != nil {
 				result = "write_error"
 				observability.RecordSSEEvent("workspace_events", "write_error")
-				c.server.logError(r, "Failed to write event stream payload", "error", err)
+				c.server.logError(r, "Failed to write event stream payload", err)
 				return
 			}
 			if err := flusher.Flush(); err != nil {
 				result = "flush_error"
 				observability.RecordSSEEvent("workspace_events", "flush_error")
-				c.server.logError(r, "Failed to flush event stream payload", "error", err)
+				c.server.logError(r, "Failed to flush event stream payload", err)
 				return
 			}
 			observability.RecordSSEEvent("workspace_events", "sent")
@@ -397,7 +395,7 @@ func (c *controllerV1) handlePostWorkspaceSessions(w http.ResponseWriter, r *htt
 
 	var args session.Session
 	if err := json.NewDecoder(r.Body).Decode(&args); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -495,7 +493,7 @@ func (c *controllerV1) handlePutWorkspaceSession(w http.ResponseWriter, r *http.
 
 	var sess session.Session
 	if err := json.NewDecoder(r.Body).Decode(&sess); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -609,7 +607,7 @@ func (c *controllerV1) handlePostWorkspaceFileTrackerRead(w http.ResponseWriter,
 
 	var req proto.FileTrackerReadRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -663,7 +661,7 @@ func (c *controllerV1) handlePostWorkspaceLSPStart(w http.ResponseWriter, r *htt
 
 	var req proto.LSPStartRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -730,7 +728,7 @@ func (c *controllerV1) handlePostWorkspaceAgent(w http.ResponseWriter, r *http.R
 
 	var msg proto.AgentMessage
 	if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -943,7 +941,7 @@ func (c *controllerV1) handlePostWorkspacePermissionsGrant(w http.ResponseWriter
 
 	var req proto.PermissionGrant
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -972,7 +970,7 @@ func (c *controllerV1) handlePostWorkspacePermissionsSkip(w http.ResponseWriter,
 
 	var req proto.PermissionSkipRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		c.server.logError(r, "Failed to decode request", "error", err)
+		c.server.logError(r, "Failed to decode request", err)
 		jsonError(w, http.StatusBadRequest, "failed to decode request")
 		return
 	}
@@ -1021,7 +1019,7 @@ func (c *controllerV1) handleError(w http.ResponseWriter, r *http.Request, err e
 	case errors.Is(err, backend.ErrUnknownCommand):
 		status = http.StatusBadRequest
 	}
-	c.server.logError(r, err.Error())
+	c.server.logError(r, "Backend request failed", err, slog.Int("status", status))
 	jsonError(w, status, err.Error())
 }
 

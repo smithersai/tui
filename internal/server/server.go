@@ -97,7 +97,7 @@ func NewServer(cfg *config.ConfigStore, network, address string) *Server {
 		go func() {
 			slog.Info("Shutting down server...")
 			if err := s.Shutdown(context.Background()); err != nil {
-				slog.Error("Failed to shutdown server", "error", err)
+				slog.Error("Failed to shutdown server", "error_type", observability.ErrorType(err))
 			}
 		}()
 	})
@@ -214,37 +214,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.h.Shutdown(ctx)
 }
 
-func (s *Server) logDebug(r *http.Request, msg string, args ...any) {
-	if s.logger != nil {
-		all := []any{
-			slog.String("method", r.Method),
-			slog.String("url", observability.RedactURLString(r.URL.String())),
-			slog.String("remote_addr", r.RemoteAddr),
-		}
-		all = append(all, contextArgs(r.Context())...)
-		all = append(all, args...)
-		s.logger.Debug(msg, all...)
-	}
+func (s *Server) logDebug(r *http.Request, msg string, attrs ...slog.Attr) {
+	observability.LogHTTPServer(r, s.logger, slog.LevelDebug, msg, attrs...)
 }
 
-func (s *Server) logError(r *http.Request, msg string, args ...any) {
-	if s.logger != nil {
-		all := []any{
-			slog.String("method", r.Method),
-			slog.String("url", observability.RedactURLString(r.URL.String())),
-			slog.String("remote_addr", r.RemoteAddr),
-		}
-		all = append(all, contextArgs(r.Context())...)
-		all = append(all, args...)
-		s.logger.Error(msg, all...)
-	}
-}
-
-func contextArgs(ctx context.Context) []any {
-	attrs := observability.ContextAttrs(ctx)
-	out := make([]any, 0, len(attrs))
-	for _, attr := range attrs {
-		out = append(out, attr)
-	}
-	return out
+func (s *Server) logError(r *http.Request, msg string, err error, attrs ...slog.Attr) {
+	attrs = append(attrs, slog.String("error_type", observability.ErrorType(err)))
+	observability.LogHTTPServer(r, s.logger, slog.LevelError, msg, attrs...)
 }

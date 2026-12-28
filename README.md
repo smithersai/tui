@@ -564,12 +564,15 @@ When enabled, the process serves:
 - `/debug/traces`
 - `/debug/observability`
 
-The recent-span buffer and HTTP debug logs redact common secrets (tokens,
-authorization headers, API keys, cookies, and sensitive query parameters) so
-they are safer to use during production debugging. The metrics surface also
-includes visibility into pubsub/SSE fanout, permission backlog and queueing,
-background job lifecycle, database connect/migration steps, retries, and
-workspace lifecycle events.
+HTTP debug logging records request metadata without reading the request or
+response body. Use a trace ID or a UUID request ID to correlate calls. Keep the
+debug listener on loopback. Profiling and recent spans can expose process data.
+
+The [observability guide](docs/observability.md) includes a Prometheus scrape
+example, tested recording rules and a Grafana dashboard for route traffic,
+errors, latency, permission queues and subscribers. Setting
+`trace_sample_ratio` to zero disables new root traces. An incoming sampled
+parent can still produce child spans.
 
 You can also configure trace export to an OTLP/HTTP backend:
 

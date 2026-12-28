@@ -2,10 +2,13 @@ package log
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -51,51 +54,78 @@ func TestHTTPRoundTripLogger(t *testing.T) {
 	}
 }
 
-func TestFormatHeaders(t *testing.T) {
-	headers := http.Header{
-		"Content-Type":  []string{"application/json"},
-		"Authorization": []string{"Bearer secret-token"},
-		"X-API-Key":     []string{"api-key-123"},
-		"User-Agent":    []string{"test-agent"},
-	}
-
-	formatted := formatHeaders(headers)
-
-	// Check that sensitive headers are redacted
-	if formatted["Authorization"][0] != "[REDACTED]" {
-		t.Error("Authorization header should be redacted")
-	}
-	if formatted["X-API-Key"][0] != "[REDACTED]" {
-		t.Error("X-API-Key header should be redacted")
-	}
-
-	// Check that non-sensitive headers are preserved
-	if formatted["Content-Type"][0] != "application/json" {
-		t.Error("Content-Type header should be preserved")
-	}
-	if formatted["User-Agent"][0] != "test-agent" {
-		t.Error("User-Agent header should be preserved")
-	}
+type trackedBody struct {
+	*strings.Reader
+	closed bool
 }
 
-func TestBodyToStringRedactsSensitiveJSON(t *testing.T) {
-	body := io.NopCloser(strings.NewReader(`{"api_key":"secret","nested":{"token":"hidden"},"session_id":"sess-123"}`))
+func (b *trackedBody) Close() error {
+	b.closed = true
+	return nil
+}
 
-	rendered := bodyToString(body, "application/json")
+func TestHTTPDebugLogsMetadataWithoutTouchingBodies(t *testing.T) {
+	var logs bytes.Buffer
+	setupFileLogger(t, filepath.Join(t.TempDir(), "debug.log"), true, &logs)
 
-	if strings.Contains(rendered, "secret") || strings.Contains(rendered, "hidden") {
-		t.Fatalf("rendered body leaked a secret: %s", rendered)
-	}
-	if !strings.Contains(rendered, "[REDACTED]") {
-		t.Fatalf("rendered body should contain redaction marker: %s", rendered)
-	}
-	if !strings.Contains(rendered, "sess-123") {
-		t.Fatalf("rendered body should preserve session identifiers for debugging: %s", rendered)
-	}
+	const prompt = `{"prompt":"canary-prompt"}`
+	const answer = `{"content":"canary-answer"}`
+	requestBody := &trackedBody{Reader: strings.NewReader(prompt)}
+	responseBody := &trackedBody{Reader: strings.NewReader(answer)}
+	req, err := http.NewRequestWithContext(t.Context(), "canary-method",
+		"https://canary-user:canary-password@canary-host.test/canary-path?q=canary-query", requestBody)
+	require.NoError(t, err)
+	req.Header.Set("X-Extra", "canary-header")
+	req.Header.Set("Content-Type", "application/json")
+
+	client := NewHTTPClientWithTransport("fetch_tool", roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		require.Same(t, requestBody, r.Body)
+		require.False(t, requestBody.closed)
+		require.Equal(t, len(prompt), requestBody.Len())
+		require.Equal(t, "canary-method", r.Method)
+		require.Equal(t, req.URL, r.URL)
+		require.Equal(t, "canary-header", r.Header.Get("X-Extra"))
+		require.NotEmpty(t, r.Header.Get("X-Request-ID"))
+		require.NoError(t, r.Body.Close())
+		return &http.Response{
+			StatusCode: http.StatusBadGateway,
+			Status:     "502 canary-status",
+			Header:     http.Header{"X-Extra": {"canary-response"}},
+			Body:       responseBody,
+		}, nil
+	}), 0)
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	require.Empty(t, req.Header.Get("X-Request-ID"))
+	require.Same(t, responseBody, resp.Body)
+	require.False(t, responseBody.closed)
+	require.Equal(t, len(answer), responseBody.Len())
+	require.NoError(t, resp.Body.Close())
+	require.True(t, responseBody.closed)
+	require.Contains(t, logs.String(), "HTTP request")
+	require.Contains(t, logs.String(), "HTTP response")
+	require.Contains(t, logs.String(), `"status_code":502`)
+	require.Contains(t, logs.String(), `"method":"other"`)
+	require.NotContains(t, logs.String(), "canary")
+}
+
+func TestHTTPTransportErrorOmittedFromLogs(t *testing.T) {
+	var logs bytes.Buffer
+	setupFileLogger(t, filepath.Join(t.TempDir(), "debug.log"), true, &logs)
+	transportErr := errors.New("canary-error")
+	client := NewHTTPClientWithTransport("canary-component", roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, transportErr
+	}), 0)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.test/canary", nil)
+	require.NoError(t, err)
+	_, err = client.Do(req)
+	require.ErrorIs(t, err, transportErr)
+	require.Contains(t, logs.String(), "HTTP request failed")
+	require.NotContains(t, logs.String(), "canary")
 }
 
 func TestNewHTTPClientWithTransportDoesNotDrainSSEBody(t *testing.T) {
-	t.Parallel()
+	setupFileLogger(t, filepath.Join(t.TempDir(), "debug.log"), true)
 
 	release := make(chan struct{})
 	released := false

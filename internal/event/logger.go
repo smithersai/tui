@@ -1,7 +1,6 @@
 package event
 
 import (
-	"fmt"
 	"log/slog"
 
 	"github.com/posthog/posthog-go"
@@ -9,20 +8,21 @@ import (
 
 var _ posthog.Logger = logger{}
 
+// SDK diagnostics can contain event bodies or provider responses. Retain severity only.
 type logger struct{}
 
-func (logger) Debugf(format string, args ...any) {
-	slog.Debug(fmt.Sprintf(format, args...))
+func (logger) Debugf(string, ...any) {
+	slog.Debug("PostHog SDK debug")
 }
 
-func (logger) Logf(format string, args ...any) {
-	slog.Info(fmt.Sprintf(format, args...))
+func (logger) Logf(string, ...any) {
+	slog.Info("PostHog SDK info")
 }
 
-func (logger) Warnf(format string, args ...any) {
-	slog.Warn(fmt.Sprintf(format, args...))
+func (logger) Warnf(string, ...any) {
+	slog.Warn("PostHog SDK warning")
 }
 
-func (logger) Errorf(format string, args ...any) {
-	slog.Error(fmt.Sprintf(format, args...))
+func (logger) Errorf(string, ...any) {
+	slog.Error("PostHog SDK error")
 }

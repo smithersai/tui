@@ -1,0 +1,46 @@
+rule_files:
+  - codeplane.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: Keep instances distinct and omit idle routes from ratios and percentiles
+    interval: 1m
+    input_series:
+      - series: 'codeplane_http_server_requests_total{job="codeplane",instance="a",method="GET",route="GET /v1/health",status="200"}'
+        values: '0+45x6'
+      - series: 'codeplane_http_server_requests_total{job="codeplane",instance="a",method="GET",route="GET /v1/health",status="503"}'
+        values: '0+15x6'
+      - series: 'codeplane_http_server_requests_total{job="codeplane",instance="b",method="GET",route="GET /v1/health",status="200"}'
+        values: '0+120x6'
+      - series: 'codeplane_http_server_requests_total{job="codeplane",instance="a",method="GET",route="GET /v1/version",status="200"}'
+        values: '8+0x6'
+      - series: 'codeplane_http_server_request_duration_seconds_bucket{job="codeplane",instance="a",method="GET",route="GET /v1/health",le="1"}'
+        values: '0+60x6'
+      - series: 'codeplane_http_server_request_duration_seconds_bucket{job="codeplane",instance="a",method="GET",route="GET /v1/health",le="+Inf"}'
+        values: '0+60x6'
+    promql_expr_test:
+      - expr: job_instance_route:codeplane_http_server_requests:rate5m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'job_instance_route:codeplane_http_server_requests:rate5m{job="codeplane",instance="a",route="GET /v1/health"}'
+            value: 1
+          - labels: 'job_instance_route:codeplane_http_server_requests:rate5m{job="codeplane",instance="b",route="GET /v1/health"}'
+            value: 2
+          - labels: 'job_instance_route:codeplane_http_server_requests:rate5m{job="codeplane",instance="a",route="GET /v1/version"}'
+            value: 0
+      - expr: job_instance_route:codeplane_http_server_errors:ratio5m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'job_instance_route:codeplane_http_server_errors:ratio5m{job="codeplane",instance="a",route="GET /v1/health"}'
+            value: 0.25
+          - labels: 'job_instance_route:codeplane_http_server_errors:ratio5m{job="codeplane",instance="b",route="GET /v1/health"}'
+            value: 0
+      - expr: job_instance_route:codeplane_http_server_request_duration_seconds:p95_5m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'job_instance_route:codeplane_http_server_request_duration_seconds:p95_5m{job="codeplane",instance="a",route="GET /v1/health"}'
+            value: 0.95
+  - name: A missing target never appears healthy
+    promql_expr_test:
+      - expr: job_instance_route:codeplane_http_server_errors:ratio5m
+        eval_time: 6m
+        exp_samples: []

@@ -13,41 +13,34 @@ import (
 )
 
 func TestBackgroundShellManager_Start(t *testing.T) {
-	t.Skip("Skipping this until I figure out why its flaky")
-	t.Parallel()
-
-	ctx := t.Context()
-	workingDir := t.TempDir()
+	// This test owns the process tracer. Run it outside the parallel shell tests.
+	t.Cleanup(func() { require.NoError(t, observability.Shutdown(context.Background())) })
+	require.NoError(t, observability.Configure(t.Context(), observability.Config{TraceSampleRatio: 1}))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dir := t.TempDir()
 	manager := newBackgroundShellManager()
+	job, err := manager.Start(ctx, dir, nil, "echo hello-private-marker", "")
+	require.NoError(t, err)
+	require.NotEmpty(t, job.ID)
+	require.True(t, job.WaitContext(ctx), "timed out waiting for command and final span")
+	stdout, stderr, done, err := job.GetOutput()
+	require.True(t, done)
+	require.NoError(t, err)
+	require.Equal(t, "hello-private-marker", strings.TrimSpace(stdout))
+	require.Empty(t, stderr)
 
-	bgShell, err := manager.Start(ctx, workingDir, nil, "echo 'hello world'", "")
-	if err != nil {
-		t.Fatalf("failed to start background shell: %v", err)
+	spans := observability.RecentSpans(10)
+	require.NotContains(t, fmt.Sprint(spans), "hello-private-marker")
+	require.NotContains(t, fmt.Sprint(spans), dir)
+	for _, span := range spans {
+		if span.Name == "shell.background" {
+			require.Equal(t, job.ID, span.Attributes["codeplane.background_job.id"])
+			require.Equal(t, "completed", span.Attributes["background.job.result"])
+			return
+		}
 	}
-
-	if bgShell.ID == "" {
-		t.Error("expected shell ID to be non-empty")
-	}
-
-	// Wait for the command to complete
-	bgShell.Wait()
-
-	stdout, stderr, done, err := bgShell.GetOutput()
-	if !done {
-		t.Error("expected shell to be done")
-	}
-
-	if err != nil {
-		t.Errorf("expected no error, got: %v", err)
-	}
-
-	if !strings.Contains(stdout, "hello world") {
-		t.Errorf("expected stdout to contain 'hello world', got: %s", stdout)
-	}
-
-	if stderr != "" {
-		t.Errorf("expected empty stderr, got: %s", stderr)
-	}
+	t.Fatal("missing background shell completion span")
 }
 
 func TestBackgroundShellManager_Get(t *testing.T) {

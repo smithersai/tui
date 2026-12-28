@@ -140,7 +140,7 @@ func (s *permissionService) Request(ctx context.Context, opts CreatePermissionRe
 		attribute.String("permission.tool", opts.ToolName),
 		attribute.String("permission.action", opts.Action),
 	)
-	defer span.End()
+	defer observability.EndSpan(span)
 
 	start := time.Now()
 	record := func(result string) {
@@ -227,11 +227,8 @@ func (s *permissionService) Request(ctx context.Context, opts CreatePermissionRe
 
 	respCh := make(chan bool, 1)
 	s.pendingRequests.Set(permission.ID, respCh)
-	observability.SetPermissionBacklog(s.pendingRequests.Len())
-	defer func() {
-		s.pendingRequests.Del(permission.ID)
-		observability.SetPermissionBacklog(s.pendingRequests.Len())
-	}()
+	defer observability.TrackPendingPermission()()
+	defer s.pendingRequests.Del(permission.ID)
 
 	queuedAt := time.Now()
 	s.requestMu.Lock()
@@ -239,8 +236,7 @@ func (s *permissionService) Request(ctx context.Context, opts CreatePermissionRe
 	queueDelay := time.Since(queuedAt)
 	observability.RecordPermissionQueueDelay(opts.ToolName, opts.Action, queueDelay)
 	span.SetAttributes(attribute.Int64("permission.queue_delay_ms", queueDelay.Milliseconds()))
-	observability.SetPermissionActive(true)
-	defer observability.SetPermissionActive(false)
+	defer observability.TrackActivePermission()()
 
 	// Publish the request
 	span.AddEvent("permission.request_published")
