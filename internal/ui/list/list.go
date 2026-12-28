@@ -61,8 +61,18 @@ func (l *List) RegisterRenderCallback(cb RenderCallback) {
 
 // SetSize sets the size of the list viewport.
 func (l *List) SetSize(width, height int) {
+	reflow := l.width != width && width > 0 && l.offsetLine > 0
 	l.width = width
 	l.height = height
+	if reflow && l.offsetIdx >= 0 && l.offsetIdx < len(l.items) {
+		// A wider viewport may remove the first visible line by unwrapping
+		// the item. Keep offsets inside the item or its following gap.
+		lines := l.getItem(l.offsetIdx).height
+		if l.offsetIdx < len(l.items)-1 {
+			lines += max(0, l.gap)
+		}
+		l.offsetLine = min(l.offsetLine, lines-1)
+	}
 }
 
 // SetGap sets the gap between items.
@@ -177,7 +187,7 @@ func (l *List) ScrollToIndex(index int) {
 	if index >= len(l.items) {
 		index = len(l.items) - 1
 	}
-	l.offsetIdx = index
+	l.offsetIdx = max(0, index)
 	l.offsetLine = 0
 }
 
@@ -358,7 +368,7 @@ func (l *List) SetItems(items ...Item) {
 func (l *List) setItems(evict bool, items ...Item) {
 	l.items = items
 	l.selectedIdx = min(l.selectedIdx, len(l.items)-1)
-	l.offsetIdx = min(l.offsetIdx, len(l.items)-1)
+	l.offsetIdx = max(0, min(l.offsetIdx, len(l.items)-1))
 	l.offsetLine = 0
 }
 
