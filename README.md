@@ -716,3 +716,18 @@ Part of [Charm](https://charm.land).
 This project was originally forked from Charm's Crush TUI.
 
 <a href="https://charm.land/"><img alt="The Charm logo" width="400" src="https://stuff.charm.sh/charm-banner-next.jpg" /></a>
+
+## Testing legacy configuration
+
+The [migration tests](internal/config/migration_test.go) check that a fallback
+to a legacy environment variable or config directory logs a warning.
+Writing a global setting creates or updates `codeplane.toon` and preserves
+the contents of the old `crush.json`. The tests use temporary directories.
+
+Run the selected checks from the repository root.
+
+```sh
+CGO_ENABLED=0 go test -count=1 -p 1 -v ./internal/config -run '^(TestEnvWithFallbackLogsLegacyWarning|TestGlobalConfigLogsLegacyPathWarning|TestGlobalConfigDataLogsLegacyPathWarning|TestWorkspaceConfigPathLogsLegacyPathWarning|TestLoadFromConfigPathsLogsLegacyConfigFiles|TestConfigStoreSetConfigFieldWritesCodeplanePathOnly)$'
+```
+
+Update the affected pages in the same change as a [linked test](.smithers/doc-tests.json). [Smithers dependency checks](https://github.com/smithersai/action/blob/9ffe28243c293febcd2731bfdc5abe06d56b2dc0/docs/impact.md)
