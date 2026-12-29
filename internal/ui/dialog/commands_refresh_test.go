@@ -41,6 +41,8 @@ func TestCommandsRefresh(t *testing.T) {
 	for _, size := range []struct{ w, h int }{{48, 16}, {96, 30}} {
 		for _, event := range []string{"resize", "availability"} {
 			t.Run(fmt.Sprintf("%dx%d/%s", size.w, size.h, event), func(t *testing.T) {
+				t.Parallel()
+
 				c, o := newCommandsOverlay(t)
 				w := size.w
 				drawCommands(o, w, size.h)
