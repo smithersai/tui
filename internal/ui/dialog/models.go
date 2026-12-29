@@ -266,6 +266,7 @@ func (m *Models) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 
 	m.input.SetWidth(max(0, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize()-1)) // (1) cursor padding
 	m.list.SetSize(innerWidth, height-heightOffset)
+	m.list.ScrollToSelected()
 	m.help.SetWidth(innerWidth)
 
 	rc := NewRenderContext(t, width)

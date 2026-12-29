@@ -42,16 +42,7 @@ func (f *ModelsList) Len() int {
 // SetGroups sets the model groups and updates the list items.
 func (f *ModelsList) SetGroups(groups ...ModelGroup) {
 	f.groups = groups
-	items := []list.Item{}
-	for _, g := range f.groups {
-		items = append(items, &g)
-		for _, item := range g.Items {
-			items = append(items, item)
-		}
-		// Add a space separator after each provider section
-		items = append(items, list.NewSpacerItem(1))
-	}
-	f.SetItems(items...)
+	f.SetItems(f.VisibleItems()...)
 }
 
 // SetFilter sets the filter query and updates the list items.
@@ -84,21 +75,15 @@ func (f *ModelsList) SetSelected(index int) {
 
 // SetSelectedItem sets the selected item in the list by item ID.
 func (f *ModelsList) SetSelectedItem(itemID string) {
-	if itemID == "" {
-		f.SetSelected(0)
-		return
-	}
-
-	count := 0
-	for _, g := range f.groups {
-		for _, item := range g.Items {
-			if item.ID() == itemID {
-				f.SetSelected(count)
-				return
-			}
-			count++
+	// Match the displayed rows, including headers and spacers in the index.
+	for i := range f.List.Len() {
+		item, ok := f.ItemAt(i).(*ModelItem)
+		if ok && item.ID() == itemID {
+			f.List.SetSelected(i)
+			return
 		}
 	}
+	f.SelectFirst()
 }
 
 // SelectNext selects the next model item, skipping any non-focusable items
