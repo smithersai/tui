@@ -104,6 +104,8 @@ func (r *Reasoning) ID() string {
 // HandleMsg implements [Dialog].
 func (r *Reasoning) HandleMsg(msg tea.Msg) Action {
 	switch msg := msg.(type) {
+	case tea.PasteMsg:
+		return updatePickerInput(&r.input, r.list, msg)
 	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, r.keyMap.Close):
@@ -137,13 +139,7 @@ func (r *Reasoning) HandleMsg(msg tea.Msg) Action {
 			}
 			return ActionSelectReasoningEffort{Effort: reasoningItem.effort}
 		default:
-			var cmd tea.Cmd
-			r.input, cmd = r.input.Update(msg)
-			value := r.input.Value()
-			r.list.SetFilter(value)
-			r.list.ScrollToTop()
-			r.list.SetSelected(0)
-			return ActionCmd{cmd}
+			return updatePickerInput(&r.input, r.list, msg)
 		}
 	}
 	return nil

@@ -4,12 +4,34 @@ import (
 	"image/color"
 	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/crush/internal/ui/common"
 	"github.com/charmbracelet/crush/internal/ui/styles"
 	"github.com/charmbracelet/x/ansi"
 )
+
+type pickerList interface {
+	Focus()
+	SetFilter(string)
+	SelectFirst() bool
+	ScrollToTop()
+}
+
+// updatePickerInput only resets the selection when the query changes.
+func updatePickerInput(input *textinput.Model, items pickerList, msg tea.Msg) Action {
+	previous := input.Value()
+	var cmd tea.Cmd
+	*input, cmd = input.Update(msg)
+	if value := input.Value(); value != previous {
+		items.Focus()
+		items.SetFilter(value)
+		items.SelectFirst()
+		items.ScrollToTop()
+	}
+	return ActionCmd{Cmd: cmd}
+}
 
 // InputCursor adjusts the cursor position for an input field within a dialog.
 func InputCursor(t *styles.Styles, cur *tea.Cursor) *tea.Cursor {
