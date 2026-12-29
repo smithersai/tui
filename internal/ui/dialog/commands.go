@@ -2,6 +2,7 @@ package dialog
 
 import (
 	"os"
+	"reflect"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -160,7 +161,7 @@ func (c *Commands) HandleMsg(msg tea.Msg) Action {
 		c.dockerMCPAvailable = &msg.available
 		c.dockerMCPCheckInFlight = false
 		if c.selected == SystemCommands {
-			c.setCommandItems(c.selected)
+			c.refreshSystemCommands()
 		}
 		return nil
 	case spinner.TickMsg:
@@ -276,12 +277,6 @@ func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	t := c.com.Styles
 	width := max(0, min(defaultDialogMaxWidth, area.Dx()-t.Dialog.View.GetHorizontalBorderSize()))
 	height := max(0, min(defaultDialogHeight, area.Dy()-t.Dialog.View.GetVerticalBorderSize()))
-	if area.Dx() != c.windowWidth && c.selected == SystemCommands {
-		c.windowWidth = area.Dx()
-		// since some items in the list depend on width (e.g. toggle sidebar command),
-		// we need to reset the command items when width changes
-		c.setCommandItems(c.selected)
-	}
 
 	innerWidth := width - c.com.Styles.Dialog.View.GetHorizontalFrameSize()
 	heightOffset := t.Dialog.Title.GetVerticalFrameSize() + titleContentHeight +
@@ -291,7 +286,15 @@ func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 
 	c.input.SetWidth(max(0, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize()-1)) // (1) cursor padding
 
+	oldHeight := c.list.Height()
 	c.list.SetSize(innerWidth, height-heightOffset)
+	if area.Dx() != c.windowWidth && c.selected == SystemCommands {
+		c.windowWidth = area.Dx()
+		c.refreshSystemCommands()
+	} else if c.list.Height() != oldHeight {
+		c.list.ScrollToSelected()
+	}
+
 	c.help.SetWidth(innerWidth)
 
 	rc := NewRenderContext(t, width)
@@ -381,7 +384,33 @@ func (c *Commands) previousCommandType() CommandType {
 // setCommandItems sets the command items based on the specified command type.
 func (c *Commands) setCommandItems(commandType CommandType) {
 	c.selected = commandType
+	c.input.SetValue("")
+	c.loadCommandItems()
+	c.list.SetSelected(0)
+}
 
+// refreshSystemCommands preserves the query, cursor and selected command.
+func (c *Commands) refreshSystemCommands() {
+	selected, _ := c.list.SelectedItem().(*CommandItem)
+	c.loadCommandItems()
+
+	// Don't let Enter run a replacement if the selected command disappeared.
+	c.list.SetSelected(-1)
+	if selected == nil {
+		return
+	}
+	for i := range c.list.Len() {
+		item := c.list.ItemAt(i).(*CommandItem)
+		// Some commands share an ID but dispatch different actions.
+		if item.ID() == selected.ID() && reflect.DeepEqual(item.Action(), selected.Action()) {
+			c.list.SetSelected(i)
+			c.list.ScrollToSelected()
+			return
+		}
+	}
+}
+
+func (c *Commands) loadCommandItems() {
 	commandItems := []list.FilterableItem{}
 	switch c.selected {
 	case SystemCommands:
@@ -410,10 +439,7 @@ func (c *Commands) setCommandItems(commandType CommandType) {
 	}
 
 	c.list.SetItems(commandItems...)
-	c.list.SetFilter("")
-	c.list.ScrollToTop()
-	c.list.SetSelected(0)
-	c.input.SetValue("")
+	c.list.SetFilter(c.input.Value())
 }
 
 // defaultCommands returns the list of default system commands.
