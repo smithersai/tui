@@ -43,6 +43,7 @@ type dockerMCPAvailabilityCheckedMsg struct {
 }
 
 type Commands struct {
+	layout pickerLayout
 	com    *common.Common
 	keyMap struct {
 		Select,
@@ -156,6 +157,9 @@ func (c *Commands) ID() string {
 
 // HandleMsg implements [Dialog].
 func (c *Commands) HandleMsg(msg tea.Msg) Action {
+	if c.layout.blocks(msg) {
+		return nil
+	}
 	switch msg := msg.(type) {
 	case dockerMCPAvailabilityCheckedMsg:
 		c.dockerMCPAvailable = &msg.available
@@ -238,7 +242,7 @@ func (c *Commands) InitialCmd() tea.Cmd {
 
 // Cursor returns the cursor position relative to the dialog.
 func (c *Commands) Cursor() *tea.Cursor {
-	return InputCursor(c.com.Styles, c.input.Cursor())
+	return InputCursor(c.com.Styles, pickerCaret(c.input))
 }
 
 // commandsRadioView generates the command type selector radio buttons.
@@ -270,6 +274,9 @@ func commandsRadioView(sty *styles.Styles, selected CommandType, hasUserCmds boo
 
 // Draw implements [Dialog].
 func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
+	if !c.layout.fits(scr, area) {
+		return nil
+	}
 	t := c.com.Styles
 	width := max(0, min(defaultDialogMaxWidth, area.Dx()-t.Dialog.View.GetHorizontalBorderSize()))
 	height := max(0, min(defaultDialogHeight, area.Dy()-t.Dialog.View.GetVerticalBorderSize()))
@@ -280,7 +287,7 @@ func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 		t.Dialog.HelpView.GetVerticalFrameSize() +
 		t.Dialog.View.GetVerticalFrameSize()
 
-	c.input.SetWidth(max(0, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize()-1)) // (1) cursor padding
+	setPickerInputWidth(&c.input, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize())
 
 	oldHeight := c.list.Height()
 	c.list.SetSize(innerWidth, height-heightOffset)
@@ -296,7 +303,8 @@ func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	rc := NewRenderContext(t, width)
 	rc.Title = "Commands"
 	rc.TitleInfo = commandsRadioView(t, c.selected, len(c.customCommands) > 0, len(c.mcpPrompts) > 0)
-	inputView := t.Dialog.InputPrompt.Render(c.input.View())
+	rc.compactPickerTitle("Commands", c.selected.String())
+	inputView := t.Dialog.InputPrompt.Render(pickerWindow(c.input).View())
 	rc.AddPart(inputView)
 	listView := t.Dialog.List.Height(c.list.Height()).Render(c.list.Render())
 	rc.AddPart(listView)

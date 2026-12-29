@@ -73,6 +73,7 @@ const defaultModelsDialogMaxWidth = 73
 
 // Models represents a model selection dialog.
 type Models struct {
+	layout       pickerLayout
 	com          *common.Common
 	isOnboarding bool
 
@@ -162,6 +163,9 @@ func (m *Models) ID() string {
 
 // HandleMsg implements Dialog.
 func (m *Models) HandleMsg(msg tea.Msg) Action {
+	if m.layout.blocks(msg) {
+		return nil
+	}
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
 		return updatePickerInput(&m.input, m.list, msg)
@@ -225,7 +229,7 @@ func (m *Models) HandleMsg(msg tea.Msg) Action {
 
 // Cursor returns the cursor for the dialog.
 func (m *Models) Cursor() *tea.Cursor {
-	return InputCursor(m.com.Styles, m.input.Cursor())
+	return InputCursor(m.com.Styles, pickerCaret(m.input))
 }
 
 // modelTypeRadioView returns the radio view for model type selection.
@@ -250,6 +254,9 @@ func (m *Models) modelTypeRadioView() string {
 
 // Draw implements [Dialog].
 func (m *Models) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
+	if !m.layout.fits(scr, area) {
+		return nil
+	}
 	t := m.com.Styles
 	width := max(0, min(defaultModelsDialogMaxWidth, area.Dx()-t.Dialog.View.GetHorizontalBorderSize()))
 	height := max(0, min(defaultDialogHeight, area.Dy()-t.Dialog.View.GetVerticalBorderSize()))
@@ -259,7 +266,7 @@ func (m *Models) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 		t.Dialog.HelpView.GetVerticalFrameSize() +
 		t.Dialog.View.GetVerticalFrameSize()
 
-	m.input.SetWidth(max(0, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize()-1)) // (1) cursor padding
+	setPickerInputWidth(&m.input, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize())
 	m.list.SetSize(innerWidth, height-heightOffset)
 	m.list.ScrollToSelected()
 	m.help.SetWidth(innerWidth)
@@ -267,13 +274,18 @@ func (m *Models) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	rc := NewRenderContext(t, width)
 	rc.Title = "Switch Model"
 	rc.TitleInfo = m.modelTypeRadioView()
+	rc.compactPickerTitle("Model", m.modelType.String())
 
 	if m.isOnboarding {
-		titleText := t.Dialog.PrimaryText.Render("To start, let's choose a provider and model.")
+		title := "To start, let's choose a provider and model."
+		if innerWidth < len(title) {
+			title = "Choose a model"
+		}
+		titleText := t.Dialog.PrimaryText.Render(title)
 		rc.AddPart(titleText)
 	}
 
-	inputView := t.Dialog.InputPrompt.Render(m.input.View())
+	inputView := t.Dialog.InputPrompt.Render(pickerWindow(m.input).View())
 	rc.AddPart(inputView)
 
 	listView := t.Dialog.List.Height(m.list.Height()).Render(m.list.Render())

@@ -24,10 +24,11 @@ const (
 
 // Reasoning represents a dialog for selecting reasoning effort.
 type Reasoning struct {
-	com   *common.Common
-	help  help.Model
-	list  *list.FilterableList
-	input textinput.Model
+	layout pickerLayout
+	com    *common.Common
+	help   help.Model
+	list   *list.FilterableList
+	input  textinput.Model
 
 	keyMap struct {
 		Select   key.Binding
@@ -103,6 +104,9 @@ func (r *Reasoning) ID() string {
 
 // HandleMsg implements [Dialog].
 func (r *Reasoning) HandleMsg(msg tea.Msg) Action {
+	if r.layout.blocks(msg) {
+		return nil
+	}
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
 		return updatePickerInput(&r.input, r.list, msg)
@@ -147,27 +151,31 @@ func (r *Reasoning) HandleMsg(msg tea.Msg) Action {
 
 // Cursor returns the cursor position relative to the dialog.
 func (r *Reasoning) Cursor() *tea.Cursor {
-	return InputCursor(r.com.Styles, r.input.Cursor())
+	return InputCursor(r.com.Styles, pickerCaret(r.input))
 }
 
 // Draw implements [Dialog].
 func (r *Reasoning) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
+	if !r.layout.fits(scr, area) {
+		return nil
+	}
 	t := r.com.Styles
 	width := max(0, min(reasoningDialogMaxWidth, area.Dx()))
-	height := max(0, min(reasoningDialogMaxHeight, area.Dy()))
+	height := max(0, min(reasoningDialogMaxHeight, area.Dy()-t.Dialog.View.GetVerticalBorderSize()))
 	innerWidth := width - t.Dialog.View.GetHorizontalFrameSize()
 	heightOffset := t.Dialog.Title.GetVerticalFrameSize() + titleContentHeight +
 		t.Dialog.InputPrompt.GetVerticalFrameSize() + inputContentHeight +
 		t.Dialog.HelpView.GetVerticalFrameSize() +
 		t.Dialog.View.GetVerticalFrameSize()
 
-	r.input.SetWidth(innerWidth - t.Dialog.InputPrompt.GetHorizontalFrameSize() - 1)
+	setPickerInputWidth(&r.input, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize())
 	r.list.SetSize(innerWidth, height-heightOffset)
 	r.help.SetWidth(innerWidth)
 
 	rc := NewRenderContext(t, width)
 	rc.Title = "Select Reasoning Effort"
-	inputView := t.Dialog.InputPrompt.Render(r.input.View())
+	rc.compactPickerTitle("Reasoning Effort", "")
+	inputView := t.Dialog.InputPrompt.Render(pickerWindow(r.input).View())
 	rc.AddPart(inputView)
 
 	visibleCount := len(r.list.FilteredItems())

@@ -70,7 +70,7 @@ func (s *SessionItem) HandleInput(msg tea.Msg) tea.Cmd {
 
 // Cursor returns the cursor of the update title input
 func (s *SessionItem) Cursor() *tea.Cursor {
-	return s.updateTitleInput.Cursor()
+	return pickerCaret(s.updateTitleInput)
 }
 
 // Render returns the string representation of the session item.
@@ -91,10 +91,10 @@ func (s *SessionItem) Render(width int) string {
 		styles.ItemBlurred = s.t.Dialog.Sessions.RenamingItemBlurred
 		styles.ItemFocused = s.t.Dialog.Sessions.RenamingingItemFocused
 		if s.focused {
-			inputWidth := width - styles.InfoTextFocused.GetHorizontalFrameSize()
+			inputWidth := width - styles.ItemFocused.GetHorizontalFrameSize() - 1
 			s.updateTitleInput.SetWidth(inputWidth)
-			s.updateTitleInput.Placeholder = ansi.Truncate(s.Title, width, "…")
-			return styles.ItemFocused.Render(s.updateTitleInput.View())
+			s.updateTitleInput.Placeholder = ansi.Truncate(s.Title, inputWidth, "…")
+			return styles.ItemFocused.Render(pickerWindow(s.updateTitleInput).View())
 		}
 	}
 
@@ -125,7 +125,7 @@ func renderItem(t ListItemStyles, title string, info string, focused bool, width
 
 	var infoText string
 	var infoWidth int
-	lineWidth := width
+	lineWidth := max(0, width-style.GetHorizontalFrameSize())
 	if len(info) > 0 {
 		infoText = fmt.Sprintf(" %s ", info)
 		if focused {
@@ -135,6 +135,10 @@ func renderItem(t ListItemStyles, title string, info string, focused bool, width
 		}
 
 		infoWidth = lipgloss.Width(infoText)
+		if infoWidth > lineWidth/2 {
+			infoWidth = 0
+			infoText = ""
+		}
 	}
 
 	title = ansi.Truncate(title, max(0, lineWidth-infoWidth), "…")

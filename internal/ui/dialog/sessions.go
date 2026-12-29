@@ -30,6 +30,7 @@ const (
 
 // Session is a session selector dialog.
 type Session struct {
+	layout   pickerLayout
 	com      *common.Common
 	help     help.Model
 	list     *list.FilterableList
@@ -140,6 +141,9 @@ func (s *Session) ID() string {
 
 // HandleMsg implements Dialog.
 func (s *Session) HandleMsg(msg tea.Msg) Action {
+	if s.layout.blocks(msg) {
+		return nil
+	}
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
 		switch s.sessionsMode {
@@ -231,11 +235,14 @@ func (s *Session) updateRenameInput(msg tea.Msg) Action {
 
 // Cursor returns the cursor position relative to the dialog.
 func (s *Session) Cursor() *tea.Cursor {
-	return InputCursor(s.com.Styles, s.input.Cursor())
+	return InputCursor(s.com.Styles, pickerCaret(s.input))
 }
 
 // Draw implements [Dialog].
 func (s *Session) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
+	if !s.layout.fits(scr, area) {
+		return nil
+	}
 	t := s.com.Styles
 	width := max(0, min(defaultDialogMaxWidth, area.Dx()-t.Dialog.View.GetHorizontalBorderSize()))
 	height := max(0, min(defaultDialogHeight, area.Dy()-t.Dialog.View.GetVerticalBorderSize()))
@@ -244,7 +251,7 @@ func (s *Session) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 		t.Dialog.InputPrompt.GetVerticalFrameSize() + inputContentHeight +
 		t.Dialog.HelpView.GetVerticalFrameSize() +
 		t.Dialog.View.GetVerticalFrameSize()
-	s.input.SetWidth(max(0, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize()-1)) // (1) cursor padding
+	setPickerInputWidth(&s.input, innerWidth-t.Dialog.InputPrompt.GetHorizontalFrameSize())
 	s.list.SetSize(innerWidth, height-heightOffset)
 	s.help.SetWidth(innerWidth)
 
@@ -259,13 +266,13 @@ func (s *Session) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 		rc.TitleGradientFromColor = t.Dialog.Sessions.DeletingTitleGradientFromColor
 		rc.TitleGradientToColor = t.Dialog.Sessions.DeletingTitleGradientToColor
 		rc.ViewStyle = t.Dialog.Sessions.DeletingView
-		rc.AddPart(t.Dialog.Sessions.DeletingMessage.Render("Delete this session?"))
+		rc.AddPart(t.Dialog.Sessions.DeletingMessage.Render(sessionPrompt("Delete", innerWidth)))
 	case sessionsModeUpdating:
 		rc.TitleStyle = t.Dialog.Sessions.RenamingingTitle
 		rc.TitleGradientFromColor = t.Dialog.Sessions.RenamingTitleGradientFromColor
 		rc.TitleGradientToColor = t.Dialog.Sessions.RenamingTitleGradientToColor
 		rc.ViewStyle = t.Dialog.Sessions.RenamingView
-		message := t.Dialog.Sessions.RenamingingMessage.Render("Rename this session?")
+		message := t.Dialog.Sessions.RenamingingMessage.Render(sessionPrompt("Rename", innerWidth))
 		rc.AddPart(message)
 		item := s.selectedSessionItem()
 		if item == nil {
@@ -306,7 +313,7 @@ func (s *Session) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 			cur.Y += 1
 		}
 	default:
-		inputView := t.Dialog.InputPrompt.Render(s.input.View())
+		inputView := t.Dialog.InputPrompt.Render(pickerWindow(s.input).View())
 		cur = s.Cursor()
 		rc.AddPart(inputView)
 	}
@@ -460,4 +467,11 @@ func (s *Session) FullHelp() [][]key.Binding {
 		m = append(m, slice[i:end])
 	}
 	return m
+}
+
+func sessionPrompt(action string, width int) string {
+	if width < 22 {
+		return action + " session?"
+	}
+	return action + " this session?"
 }
