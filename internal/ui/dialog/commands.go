@@ -161,7 +161,7 @@ func (c *Commands) HandleMsg(msg tea.Msg) Action {
 		c.dockerMCPAvailable = &msg.available
 		c.dockerMCPCheckInFlight = false
 		if c.selected == SystemCommands {
-			c.refreshSystemCommands()
+			c.refreshCommandItems()
 		}
 		return nil
 	case spinner.TickMsg:
@@ -290,7 +290,7 @@ func (c *Commands) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	c.list.SetSize(innerWidth, height-heightOffset)
 	if area.Dx() != c.windowWidth && c.selected == SystemCommands {
 		c.windowWidth = area.Dx()
-		c.refreshSystemCommands()
+		c.refreshCommandItems()
 	} else if c.list.Height() != oldHeight {
 		c.list.ScrollToSelected()
 	}
@@ -389,8 +389,8 @@ func (c *Commands) setCommandItems(commandType CommandType) {
 	c.list.SetSelected(0)
 }
 
-// refreshSystemCommands preserves the query, cursor and selected command.
-func (c *Commands) refreshSystemCommands() {
+// refreshCommandItems preserves the query, cursor and selected command.
+func (c *Commands) refreshCommandItems() {
 	selected, _ := c.list.SelectedItem().(*CommandItem)
 	c.loadCommandItems()
 
@@ -597,9 +597,16 @@ func (c *Commands) SetCustomCommands(customCommands []commands.CustomCommand) {
 // SetMCPPrompts sets the MCP prompts and refreshes the view if MCP prompts are currently displayed.
 func (c *Commands) SetMCPPrompts(mcpPrompts []commands.MCPPrompt) {
 	c.mcpPrompts = mcpPrompts
-	if c.selected == MCPPrompts {
-		c.setCommandItems(c.selected)
+	if c.selected != MCPPrompts {
+		return
 	}
+	if len(mcpPrompts) == 0 {
+		// Leave the vanished tab without arming an unrelated command.
+		c.setCommandItems(SystemCommands)
+		c.list.SetSelected(-1)
+		return
+	}
+	c.refreshCommandItems()
 }
 
 // StartLoading implements [LoadingDialog].
