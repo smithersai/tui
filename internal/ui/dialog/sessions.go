@@ -30,12 +30,11 @@ const (
 
 // Session is a session selector dialog.
 type Session struct {
-	com                *common.Common
-	help               help.Model
-	list               *list.FilterableList
-	input              textinput.Model
-	selectedSessionInx int
-	sessions           []session.Session
+	com      *common.Common
+	help     help.Model
+	list     *list.FilterableList
+	input    textinput.Model
+	sessions []session.Session
 
 	sessionsMode sessionsMode
 
@@ -67,9 +66,10 @@ func NewSessions(com *common.Common, selectedSessionID string) (*Session, error)
 	}
 
 	s.sessions = sessions
+	selected := 0
 	for i, sess := range sessions {
 		if sess.ID == selectedSessionID {
-			s.selectedSessionInx = i
+			selected = i
 			break
 		}
 	}
@@ -80,7 +80,7 @@ func NewSessions(com *common.Common, selectedSessionID string) (*Session, error)
 	s.help = help
 	s.list = list.NewFilterableList(sessionItems(com.Styles, sessionsModeNormal, sessions...)...)
 	s.list.Focus()
-	s.list.SetSelected(s.selectedSessionInx)
+	s.list.SetSelected(selected)
 
 	s.input = textinput.New()
 	s.input.SetVirtualCursor(false)
@@ -178,9 +178,15 @@ func (s *Session) HandleMsg(msg tea.Msg) Action {
 			case key.Matches(msg, s.keyMap.Close):
 				return ActionClose{}
 			case key.Matches(msg, s.keyMap.Rename):
+				if s.selectedSessionItem() == nil {
+					return nil
+				}
 				s.sessionsMode = sessionsModeUpdating
 				s.list.SetItems(sessionItems(s.com.Styles, sessionsModeUpdating, s.sessions...)...)
 			case key.Matches(msg, s.keyMap.Delete):
+				if s.selectedSessionItem() == nil {
+					return nil
+				}
 				if s.isCurrentSessionBusy() {
 					return ActionCmd{util.ReportWarn("Agent is busy, please wait...")}
 				}
@@ -240,13 +246,7 @@ func (s *Session) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	s.list.SetSize(innerWidth, height-heightOffset)
 	s.help.SetWidth(innerWidth)
 
-	// This makes it so we do not scroll the list if we don't have to
-	start, end := s.list.VisibleItemIndices()
-
-	// if selected index is outside visible range, scroll to it
-	if s.selectedSessionInx < start || s.selectedSessionInx > end {
-		s.list.ScrollToSelected()
-	}
+	s.list.ScrollToSelected()
 
 	var cur *tea.Cursor
 	rc := NewRenderContext(t, width)
